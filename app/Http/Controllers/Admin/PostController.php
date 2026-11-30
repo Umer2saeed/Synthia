@@ -83,6 +83,7 @@ class PostController extends Controller
     */
     public function store(StorePostRequest $request)
     {
+
         $validated = $request->validated();
 
         if ($request->hasFile('cover_image')) {

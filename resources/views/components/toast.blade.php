@@ -362,3 +362,23 @@
         }
     })();
 </script>
+
+<script>
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (e.defaultPrevented) return;                          // a confirm() said no, or JS handles the form
+        if (form.hasAttribute('data-no-spinner')) return;
+        if ((form.method || 'get').toLowerCase() === 'get') return;
+        if (form.target === '_blank') return;
+
+        var btn = e.submitter;
+        setTimeout(function () {                                 // after the browser has read the form data
+            if (btn) { btn.disabled = true; btn.style.opacity = '.6'; btn.style.cursor = 'wait'; }
+        }, 0);
+
+        if (window.toast) window.toast.loading(form.getAttribute('data-saving') || 'Saving…');
+    });
+
+    // Returning with the Back button: reset the "saving" state
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+</script>
