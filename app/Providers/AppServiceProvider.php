@@ -77,7 +77,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-//        Model::preventLazyLoading(!app()->isProduction());
+        //Logging slow queries
+        if (app()->isLocal()) {
+            \DB::listen(function ($query) {
+                if ($query->time > 50) {
+                    \Log::warning('[slow-query] ' . round($query->time) . ' ms: ' . $query->sql);
+                }
+            });
+        }
 
         // Paginator
         Paginator::useTailwind();
