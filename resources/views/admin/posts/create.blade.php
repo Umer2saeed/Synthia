@@ -169,9 +169,9 @@
                                                text-gray-800 dark:text-gray-200
                                                rounded-lg px-3 py-2 text-sm
                                                focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                                    <option value="draft"     {{ old('status') === 'draft'     ? 'selected' : '' }}>Draft</option>
-                                    <option value="published" {{ old('status') === 'published' ? 'selected' : '' }}>Published</option>
-                                    <option value="scheduled" {{ old('status') === 'scheduled' ? 'selected' : '' }}>Scheduled</option>
+                                    <option value="draft"     {{ old('status', $defaultStatus) === 'draft'     ? 'selected' : '' }}>Draft</option>
+                                    <option value="published" {{ old('status', $defaultStatus) === 'published' ? 'selected' : '' }}>Published</option>
+                                    <option value="scheduled" {{ old('status', $defaultStatus) === 'scheduled' ? 'selected' : '' }}>Scheduled</option>
                                 </select>
                             @else
                                 <input type="hidden" name="status" value="draft">

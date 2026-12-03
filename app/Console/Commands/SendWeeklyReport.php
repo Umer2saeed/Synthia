@@ -6,8 +6,8 @@ use App\Mail\WeeklyReportMail;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 
 class SendWeeklyReport extends Command
@@ -17,27 +17,21 @@ class SendWeeklyReport extends Command
 
     public function handle(): int
     {
-//        $enabled = Cache::get('setting.weekly_report_enabled', true);
+        $settings = app(SettingsService::class);
 
-        // Read from settings table instead of cache
-        $settings = app(\App\Services\SettingsService::class);
-        $enabled  = $settings->bool('weekly_report_enabled', true);
-
-        if (!$enabled && !$this->option('force')) {
+        if (! $settings->bool('weekly_report_enabled', true) && ! $this->option('force')) {
             $this->info('Weekly report is disabled in Settings. Use --force to override.');
             return Command::SUCCESS;
         }
 
-        $stats = $this->buildStats();
+        $adminEmail = $this->resolveAdminEmail($settings);
 
-        $adminEmail = $this->resolveAdminEmail();
-
-        if (!$adminEmail) {
+        if (! $adminEmail) {
             $this->error('No admin email found. Cannot send report.');
             return Command::FAILURE;
         }
 
-        Mail::to($adminEmail)->send(new WeeklyReportMail($stats));
+        Mail::to($adminEmail)->send(new WeeklyReportMail($this->buildStats()));
 
         $this->info("Weekly report sent to {$adminEmail}.");
 
@@ -48,16 +42,6 @@ class SendWeeklyReport extends Command
     {
         $since = now()->subWeek();
 
-        $newPosts = Post::published()
-            ->where('published_at', '>=', $since)
-            ->count();
-
-        $newUsers = User::where('created_at', '>=', $since)->count();
-
-        $totalViews = Post::published()->sum('views');
-
-        $pendingComments = Comment::pending()->count();
-
         $topPost = Post::published()
             ->where('published_at', '>=', $since)
             ->orderByDesc('views')
@@ -65,10 +49,10 @@ class SendWeeklyReport extends Command
             ->first();
 
         return [
-            'new_posts'        => $newPosts,
-            'new_users'        => $newUsers,
-            'total_views'      => $totalViews,
-            'pending_comments' => $pendingComments,
+            'new_posts'        => Post::published()->where('published_at', '>=', $since)->count(),
+            'new_users'        => User::where('created_at', '>=', $since)->count(),
+            'total_views'      => Post::published()->sum('views'),
+            'pending_comments' => Comment::pending()->count(),
             'top_post'         => $topPost ? [
                 'title'        => $topPost->title,
                 'views'        => $topPost->views,
@@ -79,21 +63,13 @@ class SendWeeklyReport extends Command
         ];
     }
 
-    private function resolveAdminEmail(): ?string
+    /*
+    | Priority: 1) email set on the Settings page  2) MAIL_ADMIN_ADDRESS in .env  3) first admin user
+    */
+    private function resolveAdminEmail(SettingsService $settings): ?string
     {
-        // Settings take priority over .env
-        $settingsEmail = app(\App\Services\SettingsService::class)->get('weekly_report_email');
-        if ($settingsEmail) return $settingsEmail;
-
-        /*
-        | Priority:
-        | 1. MAIL_ADMIN_ADDRESS env variable (explicit config)
-        | 2. First admin role user in the database
-        */
-        $envEmail = config('mail.admin_address');
-        if ($envEmail) return $envEmail;
-
-        $admin = User::role('admin')->orderBy('id')->first();
-        return $admin?->email;
+        return $settings->get('weekly_report_email')
+            ?: config('mail.admin_address')
+                ?: User::role('admin')->orderBy('id')->first()?->email;
     }
 }

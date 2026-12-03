@@ -19,6 +19,27 @@
                               text-white text-sm rounded-lg transition">
                         Edit
                     </a>
+                    @if($post->status === 'published')
+                        <a href="{{ route('blog.post', $post->slug) }}"
+                           target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg
+                                  border border-gray-300 dark:border-gray-600
+                                  text-gray-700 dark:text-gray-300
+                                  hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                            View on website
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                            </svg>
+                        </a>
+                    @else
+                        <span title="Only published posts are visible on the website"
+                              class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg
+                                     border border-gray-200 dark:border-gray-700
+                                     text-gray-400 dark:text-gray-500 cursor-not-allowed">
+                            Not published yet
+                        </span>
+                    @endif
                 @endif
             </div>
             <div class="flex items-center">

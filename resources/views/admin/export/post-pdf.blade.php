@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <style>
+        <meta charset="UTF-8">
+        <style>
         /*
         | DejaVu Sans Mono is bundled inside DomPDF.
         | It is the ONLY monospace font DomPDF can render reliably.
@@ -152,6 +152,8 @@
             text-align: center;
         }
     </style>
+
+    <x-favicon />
 </head>
 <body>
 

@@ -14,7 +14,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('two-factor.verify') }}">
+    <form method="POST" action="{{ route('two-factor.verify') }}" data-saving="Verifying…">
         @csrf
 
         <div class="field">

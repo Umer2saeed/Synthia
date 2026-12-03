@@ -7,8 +7,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-{{--    <title>{{ config('app.name', 'Synthia') }} — {{ $title ?? 'Dashboard' }}</title>--}}
-
     <title>{{ app(\App\Services\SettingsService::class)->get('site_name', config('app.name')) }}</title>
 
 
@@ -32,6 +30,8 @@
             }
         })();
     </script>
+
+    <x-favicon />
 </head>
 
 <body class="font-sans antialiased bg-gray-100 dark:bg-gray-950 transition-colors duration-300">
@@ -58,25 +58,8 @@
                transition-all duration-300 ease-in-out overflow-hidden"
     >
         {{-- Logo / Brand --}}
-        <div class="flex items-center h-16 px-4
-                    border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-8 h-8 rounded-lg bg-indigo-600 dark:bg-indigo-500
-                            flex items-center justify-center flex-shrink-0">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828a2 2 0 01-1.414.586H9v-2a2 2 0 01.586-1.414z"/>
-                    </svg>
-                </div>
-                <span x-show="sidebarOpen"
-                      x-transition:enter="transition-opacity duration-200 delay-100"
-                      x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-                      x-transition:leave="transition-opacity duration-100"
-                      x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
-                      class="text-gray-900 dark:text-white font-semibold text-lg tracking-tight whitespace-nowrap">
-                    Synthia
-                </span>
-            </div>
+        <div class="flex items-center h-16 px-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+            <x-site-logo />
         </div>
 
         {{-- Navigation --}}

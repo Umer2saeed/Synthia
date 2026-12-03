@@ -36,7 +36,7 @@
         </form>
 
         {{-- Log out --}}
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('logout') }}" data-saving="Signing out…">
             @csrf
             <button type="submit"
                     class="w-full px-4 py-2 text-sm text-gray-500

@@ -250,7 +250,7 @@
                             <div class="border-t border-gray-100 dark:border-gray-800 my-1"></div>
 
                             {{-- Logout --}}
-                            <form method="POST" action="{{ route('logout') }}">
+                            <form method="POST" action="{{ route('logout') }}" data-saving="Signing out…">
                                 @csrf
                                 <button type="submit"
                                         class="flex items-center gap-2 w-full px-4 py-2 text-sm

@@ -21,8 +21,12 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use App\Services\RevisionService;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
 class PostController extends Controller
 {
+    private const SORTABLE = ['title', 'category', 'views', 'created_at'];
     /*
     |--------------------------------------------------------------------------
     | index() — List posts
@@ -31,21 +35,60 @@ class PostController extends Controller
     | Authors only see THEIR OWN posts.
     | This is enforced here in the query, not just in the view.
     */
+//    public function index(Request $request)
+//    {
+//        $query = Post::with(['user', 'category', 'tags'])->withCount(['comments'])->latest();
+//
+//        if (!auth()->user()->can('edit all posts')) {
+//            $query->where('user_id', auth()->id());
+//        }
+//
+//        // Filters
+//        if ($request->filled('status')) {
+//            $query->where('status', $request->status);
+//        }
+//
+//        if ($request->filled('search')) {
+//            $query->where('title', 'like', '%' . $request->search . '%');
+//        }
+//
+//        $posts = $query->paginate(10)->withQueryString();
+//
+//        return view('admin.posts.index', compact('posts'));
+//    }
+
     public function index(Request $request)
     {
-        $query = Post::with(['user', 'category', 'tags'])->withCount(['comments'])->latest();
+        // Only whitelisted columns can be sorted, so nothing in the URL can reach the SQL.
+        $sort = in_array($request->query('sort'), self::SORTABLE, true) ? $request->query('sort') : 'created_at';
+        $dir  = $request->query('dir') === 'asc' ? 'asc' : 'desc';
 
-        if (!auth()->user()->can('edit all posts')) {
-            $query->where('user_id', auth()->id());
+        $query = Post::query()
+            ->select('posts.*')
+            ->with(['user', 'category', 'tags'])
+            ->withCount(['comments']);
+
+        if ($sort === 'category') {
+            // The join is only added when sorting by category name.
+            $query->leftJoin('categories', 'categories.id', '=', 'posts.category_id')
+                ->orderBy('categories.name', $dir);
+        } else {
+            $query->orderBy('posts.' . $sort, $dir);
         }
 
-        // Filters
+        // Tie-breaker: rows with the same value never repeat or vanish between pages.
+        $query->orderBy('posts.id', 'desc');
+
+        if (! auth()->user()->can('edit all posts')) {
+            $query->where('posts.user_id', auth()->id());
+        }
+
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            $query->where('posts.status', $request->status);
         }
 
         if ($request->filled('search')) {
-            $query->where('title', 'like', '%' . $request->search . '%');
+            $query->where('posts.title', 'like', '%' . $request->search . '%');
         }
 
         $posts = $query->paginate(10)->withQueryString();
@@ -70,7 +113,14 @@ class PostController extends Controller
             ->whereNull('post_id')
             ->first();
 
-        return view('admin.posts.create', compact('categories', 'tags', 'autosaveDraft', 'seriesList'));
+        // The status chosen in Settings. Authors cannot publish, so they always start on draft.
+        $defaultStatus = app(\App\Services\SettingsService::class)->get('default_post_status', 'draft');
+
+        if ($defaultStatus === 'published' && ! auth()->user()->can('publish posts')) {
+            $defaultStatus = 'draft';
+        }
+
+        return view('admin.posts.create', compact('categories', 'tags', 'autosaveDraft', 'seriesList', 'defaultStatus'));
     }
 
     /*
@@ -83,6 +133,8 @@ class PostController extends Controller
     */
     public function store(StorePostRequest $request)
     {
+        $t0 = microtime(true);                                          // [timing] remove later
+
         $validated = $request->validated();
 
         if ($request->hasFile('cover_image')) {
@@ -93,51 +145,57 @@ class PostController extends Controller
             $validated['slug'] = Post::generateUniqueSlug($validated['title']);
         }
 
-        $validated['user_id']    = auth()->id();
+        $validated['user_id']     = auth()->id();
         $validated['is_featured'] = $request->boolean('is_featured');
 
-        // In store() and update(), before Post::create() or $post->update():
-        $sanitizer = app(SanitizationService::class);
-        $validated['content'] = $sanitizer->cleanRichText($validated['content'] ?? '');
+        $validated['content'] = app(SanitizationService::class)->cleanRichText($validated['content'] ?? '');
 
-        $post = Post::create($validated);
-        $post->tags()->sync($request->input('tags', []));
+        $t1 = microtime(true);                                          // [timing]
 
         /*
-       | Assign to series if selected in the sidebar.
-       */
-        $this->syncPostSeries($post, $request);
-
-        /*
-        | Dispatch optimization job only if a cover image was uploaded.
-        | We pass both the post model and the original path explicitly.
+        | One transaction for all writes: one commit instead of one per statement.
+        | The queue jobs are dispatched AFTER it, once the data really exists.
         */
-        if (!empty($validated['cover_image'])) {
+        $post = DB::transaction(function () use ($validated, $request) {
+            $post = Post::create($validated);
+            $post->tags()->sync($request->input('tags', []));
+
+            $this->syncPostSeries($post, $request);
+
+            ActivityLog::record(
+                action:      ActivityLog::ACTION_POST_CREATED,
+                description: 'Created post "' . $post->title . '"',
+                model:       $post,
+            );
+
+            if ($post->status === 'published') {
+                ActivityLog::record(
+                    action:      ActivityLog::ACTION_POST_PUBLISHED,
+                    description: 'Published post "' . $post->title . '"',
+                    model:       $post,
+                );
+            }
+
+            PostDraft::where('user_id', auth()->id())->whereNull('post_id')->delete();
+
+            return $post;
+        });
+
+        $t2 = microtime(true);                                          // [timing]
+
+        if (! empty($validated['cover_image'])) {
             OptimizePostCoverJob::dispatch($post, $validated['cover_image']);
         }
 
-        // After post is created:
-        ActivityLog::record(
-            action:      ActivityLog::ACTION_POST_CREATED,
-            description: 'Created post "' . $post->title . '"',
-            model:       $post,
-        );
-
-        // If post was created as published:
-        if ($post->status === 'published') {
-            ActivityLog::record(
-                action:      ActivityLog::ACTION_POST_PUBLISHED,
-                description: 'Published post "' . $post->title . '"',
-                model:       $post,
-            );
-        }
-
-        PostDraft::where('user_id', auth()->id())->whereNull('post_id')->delete();
-
+        Log::info(sprintf(                                              // [timing]
+            '[save-timing] store: prepare+sanitize %d ms | database %d ms | total %d ms',
+            ($t1 - $t0) * 1000, ($t2 - $t1) * 1000, (microtime(true) - $t0) * 1000
+        ));
 
         return redirect()->route('admin.posts.index')
             ->with('success', 'Post created successfully.');
     }
+
 
     /*
     |--------------------------------------------------------------------------
@@ -191,16 +249,18 @@ class PostController extends Controller
     | Same ownership check as edit().
     | Same publish + featured enforcement as store().
     */
+
     public function update(UpdatePostRequest $request, Post $post)
     {
+        $t0 = microtime(true);                                          // [timing] remove later
+
         $previousStatus = $post->status;
 
         $validated = $request->validated();
 
+        $oldCover = null;
         if ($request->hasFile('cover_image')) {
-            if ($post->cover_image) {
-                Storage::disk('public')->delete($post->cover_image);
-            }
+            $oldCover = $post->cover_image;
             $validated['cover_image'] = $request->file('cover_image')->store('posts', 'public');
         } else {
             unset($validated['cover_image']);
@@ -210,23 +270,48 @@ class PostController extends Controller
             $validated['slug'] = Post::generateUniqueSlug($validated['title'], $post->id);
         }
 
-        app(RevisionService::class)->snapshot($post);
+        $validated['content'] = app(SanitizationService::class)->cleanRichText($validated['content'] ?? '');
 
-        // In store() and update(), before Post::create() or $post->update():
-        $sanitizer = app(SanitizationService::class);
-        $validated['content'] = $sanitizer->cleanRichText($validated['content'] ?? '');
+        $t1 = microtime(true);                                          // [timing]
 
-        $post->update($validated);
-        $post->tags()->sync($request->input('tags', []));
+        DB::transaction(function () use ($post, $validated, $request, $previousStatus) {
+            // The revision must be taken BEFORE the update, so it holds the old content.
+            app(RevisionService::class)->snapshot($post);
 
-        $this->syncPostSeries($post, $request);
+            $post->update($validated);
+            $post->tags()->sync($request->input('tags', []));
 
-        // Dispatch optimization for new cover image
-        if ($request->hasFile('cover_image') && !empty($validated['cover_image'])) {
+            $this->syncPostSeries($post, $request);
+
+            ActivityLog::record(
+                action:      ActivityLog::ACTION_POST_UPDATED,
+                description: 'Updated post "' . $post->title . '"',
+                model:       $post,
+            );
+
+            // Compare with the status captured before the save (getOriginal() is already overwritten here).
+            if ($previousStatus !== 'published' && $post->status === 'published') {
+                ActivityLog::record(
+                    action:      ActivityLog::ACTION_POST_PUBLISHED,
+                    description: 'Published post "' . $post->title . '"',
+                    model:       $post,
+                );
+            }
+
+            PostDraft::where('user_id', auth()->id())->where('post_id', $post->id)->delete();
+        });
+
+        $t2 = microtime(true);                                          // [timing]
+
+        // The old cover file is only removed after the database save succeeded.
+        if ($oldCover) {
+            Storage::disk('public')->delete($oldCover);
+        }
+
+        if ($request->hasFile('cover_image') && ! empty($validated['cover_image'])) {
             OptimizePostCoverJob::dispatch($post->fresh(), $validated['cover_image']);
         }
 
-       // Task 10: Dispatch post published notification
         $nowPublished    = $post->status === 'published';
         $wasNotPublished = $previousStatus !== 'published';
         $isNotOwnPost    = $post->user_id !== auth()->id();
@@ -235,25 +320,10 @@ class PostController extends Controller
             SendPostPublishedNotificationJob::dispatch($post->fresh());
         }
 
-        $wasPublished = $post->getOriginal('status') !== 'published'
-            && $post->status === 'published';
-
-        // After post is updated:
-        ActivityLog::record(
-            action:      ActivityLog::ACTION_POST_UPDATED,
-            description: 'Updated post "' . $post->title . '"',
-            model:       $post,
-        );
-
-        if ($wasPublished) {
-            ActivityLog::record(
-                action:      ActivityLog::ACTION_POST_PUBLISHED,
-                description: 'Published post "' . $post->title . '"',
-                model:       $post,
-            );
-        }
-
-        PostDraft::where('user_id', auth()->id())->where('post_id', $post->id)->delete();
+        Log::info(sprintf(                                              // [timing]
+            '[save-timing] update: prepare+sanitize %d ms | database %d ms | total %d ms',
+            ($t1 - $t0) * 1000, ($t2 - $t1) * 1000, (microtime(true) - $t0) * 1000
+        ));
 
         return redirect()->route('admin.posts.index')->with('success', 'Post updated successfully.');
     }

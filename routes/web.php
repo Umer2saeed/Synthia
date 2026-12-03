@@ -254,16 +254,16 @@ Route::middleware(['auth', 'verified', 'admin.access', 'require.2fa'])->prefix('
             Route::post('badges/award',   [BadgeController::class, 'award'])->name('badges.award');
             Route::post('badges/revoke',  [BadgeController::class, 'revoke'])->name('badges.revoke');
 
-            Route::post('settings/weekly-report-toggle', function () {
-                $current = Cache::get('setting.weekly_report_enabled', true);
-                Cache::forever('setting.weekly_report_enabled', !$current);
-                return back()->with('success', 'Weekly report ' . (!$current ? 'enabled' : 'disabled') . '.');
-            })->name('settings.weekly-report-toggle');
 
-            Route::get('settings',              [SettingsController::class, 'index'])->name('settings.index');
-            Route::post('settings',             [SettingsController::class, 'update'])->name('settings.update');
-            Route::delete('settings/image',     [SettingsController::class, 'removeImage'])->name('settings.remove-image');
-
+            Route::post('settings/weekly-report-toggle', [SettingsController::class, 'toggleWeeklyReport'])
+                ->name('settings.weekly-report-toggle');
+            Route::delete('settings/image', [SettingsController::class, 'removeImage'])
+                ->name('settings.remove-image');
+            Route::get('settings', [SettingsController::class, 'index'])
+                ->name('settings.index');
+            Route::post('settings/{section}', [SettingsController::class, 'update'])
+                ->whereIn('section', SettingsController::SECTIONS)
+                ->name('settings.update');
         });
 
 });

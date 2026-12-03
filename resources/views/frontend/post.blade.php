@@ -585,25 +585,38 @@
                             <form id="comment-form" class="mb-8" novalidate>
                                 @csrf
                                 <input type="hidden" name="post_id" value="{{ $post->id }}">
+
+                                @unless($commentsOpen)
+                                    <div class="mb-3 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm
+                                                bg-gray-50 dark:bg-gray-900
+                                                border border-gray-200 dark:border-gray-700
+                                                text-gray-500 dark:text-gray-400">
+                                        🔒 Comments are currently closed.
+                                    </div>
+                                @endunless
+
                                 <div class="flex gap-3">
                                     <img src="{{ auth()->user()->avatar_url }}"
                                          alt="{{ auth()->user()->name }}"
                                          class="w-9 h-9 rounded-full object-cover border-2
                                                 border-indigo-100 dark:border-gray-700 shrink-0 mt-1">
                                     <div class="flex-1 space-y-3">
-                                        <textarea id="comment-content"
-                                                  name="content"
-                                                  rows="3"
-                                                  maxlength="1000"
-                                                  placeholder="Share your thoughts..."
-                                                  class="w-full border border-gray-200 dark:border-gray-700
-                                                         rounded-2xl px-4 py-3 text-sm
-                                                         bg-white dark:bg-gray-900
-                                                         text-gray-700 dark:text-gray-300
-                                                         placeholder-gray-400 dark:placeholder-gray-600
-                                                         focus:outline-none focus:ring-2 focus:ring-indigo-300
-                                                         dark:focus:ring-indigo-700
-                                                         resize-none transition-all"></textarea>
+                                    <textarea id="comment-content"
+                                              name="content"
+                                              rows="3"
+                                              maxlength="1000"
+                                              @disabled(! $commentsOpen)
+                                              placeholder="{{ $commentsOpen ? 'Share your thoughts...' : 'Comments are currently closed.' }}"
+                                              class="w-full border border-gray-200 dark:border-gray-700
+                                                     rounded-2xl px-4 py-3 text-sm
+                                                     bg-white dark:bg-gray-900
+                                                     text-gray-700 dark:text-gray-300
+                                                     placeholder-gray-400 dark:placeholder-gray-600
+                                                     focus:outline-none focus:ring-2 focus:ring-indigo-300
+                                                     dark:focus:ring-indigo-700
+                                                     resize-none transition-all
+                                                     disabled:opacity-60 disabled:cursor-not-allowed
+                                                     disabled:bg-gray-50 dark:disabled:bg-gray-800"></textarea>
                                         <p id="comment-error" class="text-red-500 text-xs hidden"></p>
                                         <div class="flex items-center justify-between">
                                             <span class="text-xs text-gray-400">
@@ -611,11 +624,12 @@
                                             </span>
                                             <button type="submit"
                                                     id="comment-submit-btn"
+                                                    @disabled(! $commentsOpen)
                                                     class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700
                                                            text-white text-sm font-medium rounded-xl
                                                            transition-colors disabled:opacity-50
-                                                           disabled:cursor-not-allowed">
-                                                Post Comment
+                                                           disabled:cursor-not-allowed disabled:hover:bg-indigo-600">
+                                                {{ $commentsOpen ? 'Post Comment' : 'Comments closed' }}
                                             </button>
                                         </div>
                                     </div>
@@ -624,13 +638,17 @@
                         @endif
                     @else
                         <div class="mb-8 px-5 py-4 bg-gray-50 dark:bg-gray-900
-                                    border border-gray-200 dark:border-gray-700 rounded-2xl">
+                                     border border-gray-200 dark:border-gray-700 rounded-2xl">
                             <p class="text-sm text-gray-600 dark:text-gray-400">
-                                <a href="{{ route('login') }}"
-                                   class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
-                                    Log in
-                                </a>
-                                to join the conversation.
+                                @if($commentsOpen)
+                                    <a href="{{ route('login') }}"
+                                       class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">
+                                        Log in
+                                    </a>
+                                    to join the conversation.
+                                @else
+                                    🔒 Comments are currently closed.
+                                @endif
                             </p>
                         </div>
                     @endauth

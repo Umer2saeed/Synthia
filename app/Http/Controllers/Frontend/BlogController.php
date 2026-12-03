@@ -285,14 +285,16 @@ class BlogController extends Controller
         $schemaBlogPost = $schemaService->blogPosting($post);
         $schemaBreadcrumb = $schemaService->breadcrumbList($post);
 
+        $commentsOpen = app(\App\Services\SettingsService::class)->bool('comments_open', true);
+
         return view('frontend.post', compact(
             'post', 'comments', 'relatedPosts', 'categories',
             'popularTags', 'totalClaps', 'userClaps', 'maxClaps',
             'isBookmarked', 'seo',
             'reactionCounts', 'userReaction', 'likedCommentIds',
-            'reactionCounts', 'userReaction',
             'postSeries', 'seriesAllPosts', 'seriesPrev', 'seriesNext',
             'schemaBlogPost', 'schemaBreadcrumb',
+            'commentsOpen',
         ));
     }
 

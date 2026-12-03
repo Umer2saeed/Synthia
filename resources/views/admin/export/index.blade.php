@@ -33,7 +33,7 @@
                 </div>
             </div>
 
-            <form action="{{ route('admin.export.csv') }}" method="POST" class="space-y-4">
+            <form action="{{ route('admin.export.csv') }}" method="POST" class="space-y-4" data-no-spinner>
                 @csrf
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

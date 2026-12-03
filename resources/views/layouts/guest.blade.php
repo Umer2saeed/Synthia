@@ -498,6 +498,8 @@
             .btn-primary  { transition: none; }
         }
     </style>
+
+    <x-favicon />
 </head>
 <body>
 
@@ -524,13 +526,7 @@
 
         {{-- Brand --}}
         <div class="left-brand">
-            <div class="left-brand-icon">
-                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
-                </svg>
-            </div>
-            <span class="left-brand-name">Synthia</span>
+            <x-site-logo :light="true" />
         </div>
 
         {{-- Feature stage --}}
@@ -595,13 +591,7 @@
 
             {{-- Logo (visible on mobile too) --}}
             <div class="form-brand">
-                <div class="form-brand-icon">
-                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
-                    </svg>
-                </div>
-                <span class="form-brand-name">Synthia</span>
+                <x-site-logo height="h-10" />
             </div>
 
             {{-- Page content injected here --}}

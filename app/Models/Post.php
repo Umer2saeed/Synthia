@@ -213,15 +213,15 @@ class Post extends Model
     | Access like: $post->cover_image_url
     */
 
-    /**
-     * Returns full public URL for the cover image.
-     * Falls back to a placeholder if no image is stored.
-     */
+    /*
+| Cover image URL, or the default placeholder when the post has no cover.
+| No exists() check: that was one disk lookup per post on every list page.
+*/
     public function getCoverImageUrlAttribute(): string
     {
         return $this->cover_image
             ? asset('storage/' . $this->cover_image)
-            : asset('images/placeholder.jpg');
+            : asset('images/default-cover.svg');
     }
 
     /**

@@ -22,7 +22,7 @@
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    {{ $pendingComments }} {{ Str::plural('pending', $pendingComments) }}
+                    {{ $pendingComments }} pending {{ Str::plural('comment', $pendingComments) }}
                 </a>
             </div>
 
@@ -47,50 +47,55 @@
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
 
             {{-- Welcome Card --}}
-            <div class="lg:col-span-2 bg-gray-900 dark:bg-gray-800 dark:border dark:border-gray-700
-                        rounded-xl p-6 text-white relative overflow-hidden">
-                <div class="absolute -right-6 -top-6 w-32 h-32 bg-white opacity-5 rounded-full"></div>
-                <div class="absolute -right-2 bottom-4 w-20 h-20 bg-white opacity-5 rounded-full"></div>
+            {{-- Welcome Card: soft indigo in light mode, the same dark card as before in dark mode --}}
+            <div class="lg:col-span-2 relative overflow-hidden rounded-xl p-6
+            bg-gradient-to-br from-indigo-50 via-white to-violet-50
+            border border-indigo-100
+            dark:from-gray-800 dark:via-gray-800 dark:to-gray-800
+            dark:border-gray-700">
 
-                <p class="text-xs font-medium text-gray-400 uppercase tracking-widest mb-1">
+                <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-indigo-200/50 dark:bg-white/5"></div>
+                <div class="absolute -right-2 bottom-4 w-20 h-20 rounded-full bg-violet-200/50 dark:bg-white/5"></div>
+
+                <p class="relative text-xs font-semibold text-indigo-500 dark:text-gray-400 uppercase tracking-widest mb-1">
                     Welcome back
                 </p>
-                <p class="text-xl font-bold text-white mb-1">
+                <p class="relative text-xl font-bold text-gray-900 dark:text-white mb-1">
                     {{ auth()->user()->name }} 👋
                 </p>
-                <p class="text-sm text-gray-400 leading-relaxed mb-4">
+
+                <p class="relative text-sm text-gray-600 dark:text-gray-400 leading-relaxed mb-4">
                     You have
                     <a href="{{ route('admin.posts.index', ['status' => 'draft']) }}"
-                       class="text-white font-semibold hover:underline">
+                       class="font-semibold text-indigo-600 dark:text-white hover:underline">
                         {{ $myDraftsCount }} {{ Str::plural('draft', $myDraftsCount) }}
                     </a>
-                    waiting to be published
+                    waiting to be published.
                     @if($pendingComments > 0)
-                        and
                         <a href="{{ route('admin.comments.index', ['status' => 'pending']) }}"
-                           class="text-yellow-400 font-semibold hover:underline">
+                           class="font-semibold text-amber-600 dark:text-yellow-400 hover:underline">
                             {{ $pendingComments }} {{ Str::plural('comment', $pendingComments) }}
                         </a>
-                        awaiting review.
+                        {{ $pendingComments === 1 ? 'is' : 'are' }} awaiting review.
                     @else
-                        . All comments are reviewed. ✓
+                        All comments are reviewed. ✓
                     @endif
                 </p>
 
-                <div class="flex items-center gap-4 pt-4 border-t border-white border-opacity-10">
+                <div class="relative flex items-center gap-4 pt-4 border-t border-indigo-100 dark:border-white/10">
                     <div>
-                        <p class="text-2xl font-bold text-white">{{ $myPostsCount }}</p>
-                        <p class="text-xs text-gray-400">Your Posts</p>
+                        <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ $myPostsCount }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Your Posts</p>
                     </div>
-                    <div class="w-px h-8 bg-white opacity-10"></div>
+                    <div class="w-px h-8 bg-indigo-100 dark:bg-white/10"></div>
                     <div>
-                        <p class="text-2xl font-bold text-white">{{ $myDraftsCount }}</p>
-                        <p class="text-xs text-gray-400">Drafts</p>
+                        <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ $myDraftsCount }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Drafts</p>
                     </div>
-                    <div class="w-px h-8 bg-white opacity-10"></div>
+                    <div class="w-px h-8 bg-indigo-100 dark:bg-white/10"></div>
                     <div>
-                        <p class="text-2xl font-bold text-white">{{ $myCommentsCount }}</p>
-                        <p class="text-xs text-gray-400">Comments Made</p>
+                        <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ $myCommentsCount }}</p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">Comments Made</p>
                     </div>
                 </div>
             </div>
@@ -224,7 +229,7 @@
         {{-- =============================================
              ROW 2: Four Stat Cards
              ============================================= --}}
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
 
             @php
                 $statCards = [
@@ -262,7 +267,7 @@
                     ],
                     [
                         'label'    => 'Total Views',
-                        'value'    => \App\Models\Post::sum('views'),
+                        'value'    => $totalViews,
                         'sub'      => 'across all posts',
                         'color'    => 'bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-400',
                         'href'     => route('admin.posts.index'),
@@ -563,37 +568,36 @@
                 </div>
             </div>
 
-            {{-- Weekly Report Toggle --}}
-            <div class="bg-white dark:bg-gray-800
-            rounded-xl border border-gray-200 dark:border-gray-700
-            p-5 mt-6">
-                <div class="flex items-center justify-between">
+            {{-- Weekly Report Toggle: full width, reads the Settings value --}}
+            @php
+                $reportEnabled = app(\App\Services\SettingsService::class)->bool('weekly_report_enabled', true);
+            @endphp
+
+            <div class="lg:col-span-3 bg-white dark:bg-gray-800
+            rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+                <div class="flex items-center justify-between gap-4 flex-wrap">
                     <div>
                         <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-200">
                             Weekly Email Report
                         </h3>
                         <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                            Sent every Monday at 9AM to admin email
+                            Sent every Monday at 9 AM.
+                            <a href="{{ route('admin.settings.index') }}#email"
+                               class="text-indigo-600 dark:text-indigo-400 hover:underline">Change recipient</a>
                         </p>
                     </div>
 
-                    @php
-                        $reportEnabled = \Illuminate\Support\Facades\Cache::get('setting.weekly_report_enabled', true);
-                    @endphp
-
-                    <form action="{{ route('admin.settings.weekly-report-toggle') }}" method="POST">
+                    <form action="{{ route('admin.settings.weekly-report-toggle') }}" method="POST"
+                          data-saving="Updating weekly report…">
                         @csrf
                         <button type="submit"
                                 class="px-4 py-2 text-sm font-medium rounded-lg transition
                            {{ $reportEnabled
-                               ? 'bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-400
-                                  hover:bg-green-200 dark:hover:bg-green-800'
-                               : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400
-                                  hover:bg-gray-200 dark:hover:bg-gray-600' }}">
+                               ? 'bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-800'
+                               : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600' }}">
                             {{ $reportEnabled ? '✓ Enabled' : '✗ Disabled' }}
                         </button>
                     </form>
-
                 </div>
             </div>
 

@@ -117,5 +117,19 @@ class AppServiceProvider extends ServiceProvider
             ]);
         });
 
+
+        // Use the site name and tagline from Settings everywhere config('app.name') is used:
+        // page titles, SEO tags, PDF exports, the 2FA app label, email sender name, RSS feed...
+        try {
+            $siteSettings = app(\App\Services\SettingsService::class);
+
+            if ($siteName = $siteSettings->get('site_name')) {
+                config(['app.name' => $siteName, 'mail.from.name' => $siteName]);
+            }
+
+            config(['app.tagline' => $siteSettings->get('site_tagline') ?: '']);
+        } catch (\Throwable $e) {
+            // The settings table does not exist yet (fresh install, migrating): keep APP_NAME from .env.
+        }
     }
 }
