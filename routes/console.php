@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\DB;
 
 /*
 |--------------------------------------------------------------------------
@@ -35,3 +36,7 @@ Schedule::command('activity:prune')->dailyAt('02:00');
 
 Schedule::command('report:weekly')->weeklyOn(1, '9:00');
 // weeklyOn(1, '9:00') = every Monday at 9:00 AM
+
+// Keep the visit log for 180 days
+Schedule::call(fn () => DB::table('post_view_logs')->where('viewed_at', '<', now()->subDays(180))->delete())
+    ->daily();

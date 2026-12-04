@@ -4,14 +4,10 @@
 
             {{-- Brand --}}
             <div>
-                <a href="{{ route('home') }}"
-                   class="font-display text-xl font-bold text-gray-900 dark:text-white">
-                    Synthia
+                <a href="{{ route('home') }}">
+                    <x-site-logo />
                 </a>
-                <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-                    A modern blogging platform powered by Laravel.
-                    Read, write, and explore ideas.
-                </p>
+                <x-site-tagline class="mt-2 text-sm text-gray-500 dark:text-gray-400 leading-relaxed" />
             </div>
 
             {{-- Quick links --}}
@@ -70,7 +66,7 @@
 
         <div class="mt-8 pt-8 border-t border-gray-200 dark:border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-3">
             <p class="text-xs text-gray-400">
-                © {{ date('Y') }} Synthia. Built with Laravel.
+                © {{ date('Y') }} {{ config('app.name') }}. Built by Umer Saeed.
             </p>
             @auth
                 <a href="{{ route('admin.dashboard') }}"

@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Models\ReadingHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class PostViewService
 {
@@ -15,11 +16,7 @@ class PostViewService
         $key = $this->buildThrottleKey($post->id, $ip);
 
         if (Cache::has($key)) {
-            /*
-            | Already counted within 24h — but still update reading history.
-            | A user revisiting a post should update their "last read" time
-            | even if the view count is throttled.
-            */
+            // Already counted within 24h, but still refresh the reader's "last read" time.
             $this->recordReadingHistory($post);
             return false;
         }
@@ -27,6 +24,8 @@ class PostViewService
         Cache::put($key, true, now()->addHours(24));
         $post->increment('views');
         Cache::forget($this->buildViewCacheKey($post->id));
+
+        $this->logView($post, $request);
 
         $this->recordReadingHistory($post);
 
@@ -73,5 +72,28 @@ class PostViewService
         return 'post_views_count_' . $postId;
     }
 
+    /*
+    | Remember where this counted visit came from. Analytics must never break a page,
+    | so any failure here is reported and ignored.
+    */
+    private function logView(Post $post, Request $request): void
+    {
+        try {
+            $ref = app(ReferrerClassifier::class)->classify(
+                $request->headers->get('referer'),
+                $request->query('utm_medium'),
+                $request->getHost()
+            );
+
+            DB::table('post_view_logs')->insert([
+                'post_id'       => $post->id,
+                'source'        => $ref['source'],
+                'referrer_host' => $ref['host'],
+                'viewed_at'     => now(),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
 
 }

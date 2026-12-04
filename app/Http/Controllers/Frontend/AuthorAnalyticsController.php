@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\ReadingHistory;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use App\Models\PostViewLog;
 
 class AuthorAnalyticsController extends Controller
 {
@@ -43,7 +44,7 @@ class AuthorAnalyticsController extends Controller
 
         return [
             'totalStats'     => $this->totalStats($author->id, $postIds),
-            'viewsChart'     => $this->viewsOverTime($author->id),
+            'viewsChart'     => $this->viewsOverTime($postIds),
             'clapsChart'     => $this->clapsOverTime($postIds),
             'commentsChart'  => $this->commentsOverTime($postIds),
             'followerChart'  => $this->followerGrowth($author->id),
@@ -69,17 +70,17 @@ class AuthorAnalyticsController extends Controller
     }
 
     /*
-    | Daily view counts for the last 30 days.
-    | Source: reading_history table (tracks individual post visits).
+    | Daily views for the last 30 days, from the visit log (guests included).
     */
-    private function viewsOverTime(int $authorId): array
+    private function viewsOverTime(array $postIds): array
     {
-        $rows = ReadingHistory::whereHas(
-            'post',
-            fn($q) => $q->where('user_id', $authorId)
-        )
-            ->where('read_at', '>=', now()->subDays(29))
-            ->selectRaw('DATE(read_at) as date, COUNT(*) as count')
+        if (empty($postIds)) {
+            return $this->fillDateRange([], 30);
+        }
+
+        $rows = PostViewLog::whereIn('post_id', $postIds)
+            ->where('viewed_at', '>=', now()->subDays(29)->startOfDay())
+            ->selectRaw('DATE(viewed_at) as date, COUNT(*) as count')
             ->groupBy('date')
             ->orderBy('date')
             ->pluck('count', 'date')
@@ -213,32 +214,59 @@ class AuthorAnalyticsController extends Controller
     }
 
     /*
-    | Traffic sources — placeholder using reading_history.
-    | In production you would parse HTTP Referer headers stored per visit.
-    | We simulate this with categorized source labels.
+    | Where the last 30 days of visits came from. Plain arrays only (they are cached).
     */
     private function referrerSources(array $postIds): array
     {
-        if (empty($postIds)) return [];
+        $empty = ['sources' => [], 'sites' => [], 'total' => 0, 'since' => null];
 
-        /*
-        | Since we do not store referrers yet, we return a breakdown
-        | of views by category as a proxy for "content topics driving traffic".
-        | This gives authors useful data without requiring referrer tracking.
-        */
-        return Post::whereIn('id', $postIds)
-            ->with('category:id,name')
-            ->get(['id', 'title', 'views', 'category_id'])
-            ->groupBy(fn($p) => $p->category->name ?? 'Uncategorized')
-            ->map(fn($posts) => $posts->sum('views'))
-            ->sortByDesc(fn($v) => $v)
-            ->take(6)
-            ->map(fn($views, $category) => [
-                'source' => $category,
-                'views'  => (int) $views,
-            ])
-            ->values()
+        if (empty($postIds)) {
+            return $empty;
+        }
+
+        $recent = fn () => PostViewLog::whereIn('post_id', $postIds)
+            ->where('viewed_at', '>=', now()->subDays(29)->startOfDay());
+
+        $bySource = $recent()
+            ->selectRaw('source, COUNT(*) as views')
+            ->groupBy('source')
+            ->orderByDesc('views')
+            ->pluck('views', 'source')
             ->toArray();
+
+        $total = array_sum($bySource);
+
+        if ($total === 0) {
+            return $empty;
+        }
+
+        $sources = [];
+        foreach ($bySource as $key => $views) {
+            $sources[] = [
+                'key'     => $key,
+                'views'   => (int) $views,
+                'percent' => (int) round($views / $total * 100),
+            ];
+        }
+
+        $sites = $recent()
+            ->whereNotNull('referrer_host')
+            ->selectRaw('referrer_host, source, COUNT(*) as views')
+            ->groupBy('referrer_host', 'source')
+            ->orderByDesc('views')
+            ->limit(8)
+            ->get()
+            ->map(fn ($r) => ['host' => $r->referrer_host, 'source' => $r->source, 'views' => (int) $r->views])
+            ->toArray();
+
+        $since = PostViewLog::whereIn('post_id', $postIds)->min('viewed_at');
+
+        return [
+            'sources' => $sources,
+            'sites'   => $sites,
+            'total'   => (int) $total,
+            'since'   => $since ? \Illuminate\Support\Carbon::parse($since)->format('d M Y') : null,
+        ];
     }
 
     /*

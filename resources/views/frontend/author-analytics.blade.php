@@ -5,7 +5,6 @@
 
     {{-- Load Chart.js from CDN --}}
     @push('head')
-        <x-favicon />
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     @endpush
 
@@ -181,46 +180,84 @@
 
             </div>
 
-            {{-- TRAFFIC SOURCES --}}
-            @if(!empty($referrers))
-                <div class="bg-white dark:bg-gray-900
-                            rounded-2xl border border-gray-200 dark:border-gray-800/80
-                            overflow-hidden">
+            {{-- TRAFFIC SOURCES: real data from the visit log --}}
+            @php
+                $sourceStyles = [
+                    'direct'   => ['label' => 'Direct',         'color' => '#6366f1'],
+                    'search'   => ['label' => 'Search engines', 'color' => '#10b981'],
+                    'social'   => ['label' => 'Social media',   'color' => '#f59e0b'],
+                    'email'    => ['label' => 'Email',          'color' => '#ec4899'],
+                    'other'    => ['label' => 'Other websites', 'color' => '#8b5cf6'],
+                    'internal' => ['label' => 'This website',   'color' => '#94a3b8'],
+                ];
+            @endphp
 
-                    <div class="px-6 py-5 border-b border-gray-100 dark:border-gray-800/80">
-                        <h2 class="text-sm font-semibold text-gray-800 dark:text-white">
-                            Views by Category
-                        </h2>
-                        <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                            Which content categories drive the most views
+            <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800/80 overflow-hidden">
+
+                <div class="px-6 py-5 border-b border-gray-100 dark:border-gray-800/80">
+                    <h2 class="text-sm font-semibold text-gray-800 dark:text-white">Traffic Sources</h2>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                        Where your readers come from · last 30 days
+                    </p>
+                </div>
+
+                @if(($referrers['total'] ?? 0) > 0)
+                    <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+
+                        <div class="relative h-56">
+                            <canvas id="sourcesChart"></canvas>
+                        </div>
+
+                        <ul class="space-y-3">
+                            @foreach($referrers['sources'] as $s)
+                                @php $style = $sourceStyles[$s['key']] ?? $sourceStyles['other']; @endphp
+                                <li class="flex items-center gap-3">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: {{ $style['color'] }}"></span>
+                                    <span class="flex-1 text-sm text-gray-700 dark:text-gray-300">{{ $style['label'] }}</span>
+                                    <span class="text-xs text-gray-400 dark:text-gray-500">{{ $s['percent'] }}%</span>
+                                    <span class="w-14 text-right text-sm font-semibold text-gray-800 dark:text-white">
+                            {{ number_format($s['views']) }}
+                        </span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+
+                    @if(!empty($referrers['sites']))
+                        <div class="px-6 pb-6">
+                            <h3 class="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-3">
+                                Top referring sites
+                            </h3>
+                            <div class="divide-y divide-gray-100 dark:divide-gray-800 rounded-xl border border-gray-100 dark:border-gray-800">
+                                @foreach($referrers['sites'] as $site)
+                                    @php $style = $sourceStyles[$site['source']] ?? $sourceStyles['other']; @endphp
+                                    <div class="flex items-center gap-3 px-4 py-2.5">
+                                        <span class="w-2 h-2 rounded-full shrink-0" style="background: {{ $style['color'] }}"></span>
+                                        <span class="flex-1 text-sm text-gray-700 dark:text-gray-300 truncate">{{ $site['host'] }}</span>
+                                        <span class="text-xs text-gray-400 dark:text-gray-500">{{ $style['label'] }}</span>
+                                        <span class="w-12 text-right text-sm font-semibold text-gray-800 dark:text-white">
+                                {{ number_format($site['views']) }}
+                            </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    @if($referrers['since'])
+                        <p class="px-6 pb-5 text-xs text-gray-400 dark:text-gray-500">
+                            Tracking started on {{ $referrers['since'] }}. Earlier visits were not recorded.
+                        </p>
+                    @endif
+                @else
+                    <div class="px-6 py-12 text-center">
+                        <p class="text-sm text-gray-500 dark:text-gray-400">No traffic recorded yet.</p>
+                        <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                            New visits to your posts will appear here.
                         </p>
                     </div>
-
-                    @php $maxViews = collect($referrers)->max('views') ?: 1; @endphp
-
-                    <div class="p-6 space-y-4">
-                        @foreach($referrers as $source)
-                            <div class="flex items-center gap-4">
-                                <div class="w-32 shrink-0 text-xs font-medium
-                                             text-gray-600 dark:text-gray-400 truncate">
-                                    {{ $source['source'] }}
-                                </div>
-                                <div class="flex-1 bg-gray-100 dark:bg-gray-800
-                                             rounded-full h-2 overflow-hidden">
-                                    <div class="bg-indigo-500 h-full rounded-full transition-all"
-                                         style="width: {{ round(($source['views'] / $maxViews) * 100) }}%">
-                                    </div>
-                                </div>
-                                <div class="w-16 text-right text-xs font-semibold
-                                             text-gray-700 dark:text-gray-300 shrink-0">
-                                    {{ number_format($source['views']) }}
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-
-                </div>
-            @endif
+                @endif
+            </div>
 
         </div>
     </div>
@@ -371,6 +408,33 @@
                     },
                 },
             });
+
+
+            // Traffic sources doughnut
+            const sources = @json(array_values($referrers['sources'] ?? []));
+            const styles  = @json($sourceStyles);
+            const sourcesCanvas = document.getElementById('sourcesChart');
+
+            if (sourcesCanvas && sources.length) {
+                new Chart(sourcesCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: sources.map(s => (styles[s.key] || styles.other).label),
+                        datasets: [{
+                            data: sources.map(s => s.views),
+                            backgroundColor: sources.map(s => (styles[s.key] || styles.other).color),
+                            borderColor: isDark ? '#111827' : '#ffffff',
+                            borderWidth: 3,
+                        }],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '68%',
+                        plugins: { legend: { display: false } },
+                    },
+                });
+            }
 
         })();
     </script>
