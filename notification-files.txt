@@ -1,0 +1,3259 @@
+
+=================== resources/views/layouts/app.blade.php ===================
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"
+      x-data="adminThemeManager()"
+      :class="{ 'dark': isDark }">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    <title>{{ app(\App\Services\SettingsService::class)->get('site_name', config('app.name')) }}</title>
+
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
+
+    <!-- Scripts (Vite + Tailwind + Alpine via Breeze) -->
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    {{--
+    | Prevent flash of wrong theme.
+    | Runs before Alpine boots — reads the same localStorage key
+    | used by the frontend so both sides share one preference.
+    --}}
+    <script>
+        (function () {
+            const theme = localStorage.getItem('synthia-theme');
+            if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+
+    <x-favicon />
+</head>
+
+<body class="font-sans antialiased bg-gray-100 dark:bg-gray-950 transition-colors duration-300">
+
+{{--<div x-data="{ sidebarOpen: true }" class="flex h-screen overflow-hidden">--}}
+
+<div
+    x-cloak
+    x-data="{
+        sidebarOpen: localStorage.getItem('sidebarOpen') !== 'false',
+        toggleSidebar() {
+            this.sidebarOpen = !this.sidebarOpen;
+            localStorage.setItem('sidebarOpen', this.sidebarOpen);
+        }
+    }"
+    class="flex h-screen overflow-hidden"
+>
+    {{-- ===================== SIDEBAR ===================== --}}
+    <aside
+        :class="sidebarOpen ? 'w-64' : 'w-16'"
+        class="relative flex flex-col flex-shrink-0
+               bg-white dark:bg-gray-900
+               border-r border-gray-200 dark:border-gray-700
+               transition-all duration-300 ease-in-out overflow-hidden"
+    >
+        {{-- Logo / Brand --}}
+        <div class="flex items-center h-16 px-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+            <x-site-logo />
+        </div>
+
+        {{-- Navigation --}}
+        <nav class="flex-1 px-2 py-4 space-y-1 overflow-y-auto overflow-x-hidden">
+
+            @php
+                $user = auth()->user();
+
+                $trashedCount = 0;
+                if (auth()->user()->can('delete own posts')) {
+                    $trashedCount = auth()->user()->can('delete all posts')
+                        ? \App\Models\Post::onlyTrashed()->count()
+                        : \App\Models\Post::onlyTrashed()->where('user_id', auth()->id())->count();
+                }
+
+                $navItems = [
+                    [
+                        'href'       => route('admin.dashboard'),
+                        'label'      => 'Dashboard',
+                        'permission' => null,
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',
+                    ],
+                    [
+                        'href'       => route('admin.posts.index'),
+                        'label'      => 'Posts',
+                        'permission' => 'view posts',
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+                    ],
+                    [
+                        'href'       => route('admin.posts.trash'),
+                        'label'      => 'Trash',
+                        'permission' => 'delete own posts',
+                        'role'       => null,
+                        'badge'      => $trashedCount > 0 ? $trashedCount : null,
+                        'icon'       => 'M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16',
+                    ],
+                    [
+                        'href'       => route('admin.categories.index'),
+                        'label'      => 'Categories',
+                        'permission' => 'view categories',
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z',
+                    ],
+                    [
+                        'href'       => route('admin.media.index'),
+                        'label'      => 'Media',
+                        'permission' => 'access admin panel',
+                        'icon'       => 'M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z',
+                    ],
+                    [
+                        'href'       => route('admin.tags.index'),
+                        'label'      => 'Tags',
+                        'permission' => 'view categories',
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M7 20l4-16m2 16l4-16M6 9h14M4 15h14',
+                    ],
+                    [
+                        'href'       => route('admin.comments.index'),
+                        'label'      => 'Comments',
+                        'permission' => 'delete comments',
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 11.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z',
+                    ],
+                    [
+                        'href'       => route('admin.users.index'),
+                        'label'      => 'Users',
+                        'permission' => 'manage users',
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
+                    ],
+                    [
+                        'href'       => route('admin.badges.index'),
+                        'label'      => 'Badges',
+                        'permission' => null,
+                        'role'       => 'admin',
+                        'icon'       => 'M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z',
+                    ],
+                    [
+                        'href'       => route('admin.series.index'),
+                        'label'      => 'Series',
+                        'permission' => 'access admin panel',
+                        'icon'       => 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10',
+                    ],
+                    [
+                        'href'       => route('admin.roles.index'),
+                        'label'      => 'Roles',
+                        'permission' => 'manage roles',
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
+                    ],
+                    [
+                        'href'       => route('admin.permissions.index'),
+                        'label'      => 'Permissions',
+                        'permission' => 'manage roles',
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z',
+                    ],
+                    [
+                        'href'       => route('admin.activity.index'),
+                        'label'      => 'Activity',
+                        'permission' => 'manage users',
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2',
+                    ],
+                    [
+                        'href'       => route('admin.export.index'),
+                        'label'      => 'Export',
+                        'permission' => 'access admin panel',
+                        'icon'       => 'M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+                    ],
+                    [
+                        'href'       => route('admin.moderation.index'),
+                        'label'      => 'Moderation',
+                        'permission' => 'delete comments',
+                        'icon'       => 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
+                    ],
+                    [
+                        'href'       => route('admin.settings.index'),
+                        'label'      => 'Settings',
+                        'permission' => null,
+                        'role'       => 'admin',
+                        'icon'       => 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z',
+                    ],
+                    [
+                        'href'       => route('admin.profile.edit'),
+                        'label'      => 'Profile',
+                        'permission' => null,
+                        'role'       => null,
+                        'badge'      => null,
+                        'icon'       => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
+                    ],
+                ];
+            @endphp
+
+            @foreach($navItems as $item)
+                @php
+                    $show = true;
+                    if (!empty($item['permission']) && !$user->can($item['permission'])) {
+                        $show = false;
+                    }
+                    if (!empty($item['role']) && !$user->hasRole($item['role'])) {
+                        $show = false;
+                    }
+                @endphp
+
+                @if($show)
+                    @php
+                        $active = str_starts_with(request()->url(), $item['href']) ||
+                                  request()->url() === $item['href'];
+                    @endphp
+
+                    <a href="{{ $item['href'] }}"
+                       title="{{ $item['label'] }}"
+                       class="group flex items-center gap-3 px-3 py-2 rounded-lg text-sm
+                              font-medium transition-colors duration-150
+                              {{ $active
+                                  ? 'bg-indigo-600 dark:bg-indigo-500 text-white'
+                                  : 'text-gray-600 dark:text-gray-400
+                                     hover:bg-gray-100 dark:hover:bg-gray-800
+                                     hover:text-gray-900 dark:hover:text-white' }}">
+
+                        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                  stroke-width="1.75" d="{{ $item['icon'] }}"/>
+                        </svg>
+
+                        <span x-show="sidebarOpen"
+                              x-transition:enter="transition-opacity duration-200 delay-100"
+                              x-transition:enter-start="opacity-0"
+                              x-transition:enter-end="opacity-100"
+                              x-transition:leave="transition-opacity duration-100"
+                              x-transition:leave-start="opacity-100"
+                              x-transition:leave-end="opacity-0"
+                              class="whitespace-nowrap flex-1">
+                            {{ $item['label'] }}
+                        </span>
+
+                        @if(!empty($item['badge']))
+                            <span x-show="sidebarOpen"
+                                  x-transition:enter="transition-opacity duration-200 delay-100"
+                                  x-transition:enter-start="opacity-0"
+                                  x-transition:enter-end="opacity-100"
+                                  x-transition:leave="transition-opacity duration-100"
+                                  x-transition:leave-start="opacity-100"
+                                  x-transition:leave-end="opacity-0"
+                                  class="ml-auto px-1.5 py-0.5 text-xs font-semibold rounded-full
+                                         {{ $active
+                                             ? 'bg-white text-indigo-600'
+                                             : 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300' }}">
+                                {{ $item['badge'] }}
+                            </span>
+                        @endif
+
+                    </a>
+                @endif
+            @endforeach
+
+        </nav>
+
+        {{-- User Profile (bottom of sidebar) --}}
+        <div class="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 p-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900
+                            flex items-center justify-center flex-shrink-0
+                            text-sm font-semibold text-indigo-700 dark:text-indigo-300 uppercase">
+                    {{ substr(Auth::user()->name, 0, 1) }}
+                </div>
+                <div x-show="sidebarOpen"
+                     x-transition:enter="transition-opacity duration-200 delay-100"
+                     x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                     x-transition:leave="transition-opacity duration-100"
+                     x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                     class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-gray-900 dark:text-white truncate">
+                        {{ Auth::user()->name }}
+                    </p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 truncate">
+                        {{ Auth::user()->email }}
+                    </p>
+                </div>
+            </div>
+        </div>
+
+    </aside>
+
+    {{-- ===================== MAIN AREA ===================== --}}
+    <div class="flex flex-col flex-1 min-w-0 overflow-hidden">
+
+        {{-- Top Navbar --}}
+        <header class="flex items-center h-16 px-4
+                       bg-white dark:bg-gray-900
+                       border-b border-gray-200 dark:border-gray-700
+                       gap-4 flex-shrink-0">
+
+            {{-- Sidebar Toggle --}}
+            <button @click="toggleSidebar()"
+                    class="p-2 rounded-lg
+                           text-gray-500 dark:text-gray-400
+                           hover:bg-gray-100 dark:hover:bg-gray-800
+                           hover:text-gray-700 dark:hover:text-white
+                           transition-colors duration-150">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
+
+            {{-- Page Title --}}
+            <div class="flex-1">
+                @if (isset($header))
+                    {{ $header }}
+                @else
+                    <h1 class="text-base font-semibold text-gray-800 dark:text-white">
+                        {{ $title ?? 'Dashboard' }}
+                    </h1>
+                @endif
+            </div>
+
+            <div class="flex-1"></div>
+
+            {{-- Dark Mode Toggle --}}
+            <button @click="toggle()"
+                    class="p-2 rounded-lg
+                           text-gray-500 dark:text-gray-400
+                           hover:bg-gray-100 dark:hover:bg-gray-800
+                           hover:text-gray-700 dark:hover:text-white
+                           transition-colors duration-150"
+                    :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
+
+                {{-- Moon icon — shown in light mode --}}
+                <svg x-show="!isDark" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                </svg>
+
+                {{-- Sun icon — shown in dark mode --}}
+                <svg x-show="isDark" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                </svg>
+
+            </button>
+
+            {{-- Notifications --}}
+            <button class="p-2 rounded-lg
+                           text-gray-500 dark:text-gray-400
+                           hover:bg-gray-100 dark:hover:bg-gray-800
+                           transition-colors duration-150">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                </svg>
+            </button>
+
+            {{-- User Dropdown --}}
+            <div x-data="{ open: false }" class="relative">
+                <button @click="open = !open"
+                        class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium
+                               text-gray-600 dark:text-gray-300
+                               hover:bg-gray-100 dark:hover:bg-gray-800
+                               transition-colors duration-150">
+                    <div class="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-900
+                                flex items-center justify-center
+                                text-xs font-semibold text-indigo-700 dark:text-indigo-300 uppercase">
+                        {{ substr(Auth::user()->name, 0, 1) }}
+                    </div>
+                    <span class="hidden sm:block">{{ Auth::user()->name }}</span>
+                    <svg class="w-4 h-4 text-gray-400 dark:text-gray-500"
+                         fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+
+                <div x-show="open"
+                     @click.outside="open = false"
+                     x-transition:enter="transition ease-out duration-100"
+                     x-transition:enter-start="opacity-0 scale-95"
+                     x-transition:enter-end="opacity-100 scale-100"
+                     x-transition:leave="transition ease-in duration-75"
+                     x-transition:leave-start="opacity-100 scale-100"
+                     x-transition:leave-end="opacity-0 scale-95"
+                     class="absolute right-0 mt-2 w-48
+                            bg-white dark:bg-gray-800
+                            rounded-lg border border-gray-200 dark:border-gray-700
+                            shadow-lg dark:shadow-gray-900
+                            py-1 z-50">
+
+                    <a href="/profile"
+                       class="flex items-center gap-2 px-4 py-2 text-sm
+                              text-gray-700 dark:text-gray-300
+                              hover:bg-gray-50 dark:hover:bg-gray-700
+                              transition-colors duration-150">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                        </svg>
+                        Profile
+                    </a>
+
+                    {{-- View Frontend link --}}
+                    <a href="{{ route('home') }}"
+                       target="_blank"
+                       class="flex items-center gap-2 px-4 py-2 text-sm
+                              text-gray-700 dark:text-gray-300
+                              hover:bg-gray-50 dark:hover:bg-gray-700
+                              transition-colors duration-150">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                        </svg>
+                        View Site
+                    </a>
+
+                    <div class="border-t border-gray-100 dark:border-gray-700 my-1"></div>
+
+                    <form method="POST" action="/logout">
+                        @csrf
+                        <button type="submit"
+                                class="flex items-center gap-2 w-full px-4 py-2 text-sm
+                                       text-red-600 dark:text-red-400
+                                       hover:bg-red-50 dark:hover:bg-red-950
+                                       transition-colors duration-150">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                            </svg>
+                            Log Out
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+        </header>
+
+        {{-- Page Content --}}
+        <main class="flex-1 overflow-y-auto p-6 bg-gray-100 dark:bg-gray-950">
+            {{ $slot }}
+        </main>
+
+    </div>
+</div>
+
+{{-- Alpine.js theme manager --}}
+<script>
+    function adminThemeManager() {
+        return {
+            /*
+            | Uses the same localStorage key as the frontend ('synthia-theme').
+            | This means toggling dark mode in admin automatically applies
+            | to the frontend too and vice versa — one unified preference.
+            */
+            isDark: localStorage.getItem('synthia-theme') === 'dark' ||
+                (!localStorage.getItem('synthia-theme') &&
+                    window.matchMedia('(prefers-color-scheme: dark)').matches),
+
+            toggle() {
+                this.isDark = !this.isDark;
+                localStorage.setItem('synthia-theme', this.isDark ? 'dark' : 'light');
+            },
+        };
+    }
+</script>
+
+<x-toast />
+</body>
+</html>
+
+=================== resources/views/layouts/navigation.blade.php ===================
+<nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
+    <!-- Primary Navigation Menu -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16">
+            <div class="flex">
+                <!-- Logo -->
+                <div class="shrink-0 flex items-center">
+                    <a href="{{ route('dashboard') }}">
+                        <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
+                    </a>
+                </div>
+
+                <!-- Navigation Links -->
+                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
+                        {{ __('Dashboard') }}
+                    </x-nav-link>
+                </div>
+            </div>
+
+            <!-- Settings Dropdown -->
+            <div class="hidden sm:flex sm:items-center sm:ms-6">
+                <x-dropdown align="right" width="48">
+                    <x-slot name="trigger">
+                        <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150">
+                            <div>{{ Auth::user()->name }}</div>
+
+                            <div class="ms-1">
+                                <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                </svg>
+                            </div>
+                        </button>
+                    </x-slot>
+
+                    <x-slot name="content">
+                        <x-dropdown-link :href="route('profile.edit')">
+                            {{ __('Profile') }}
+                        </x-dropdown-link>
+
+                        <!-- Authentication -->
+                        <form method="POST" action="{{ route('logout') }}" data-saving="Signing out…">
+                            @csrf
+
+                            <x-dropdown-link :href="route('logout')"
+                                    onclick="event.preventDefault();
+                                                this.closest('form').submit();">
+                                {{ __('Log Out') }}
+                            </x-dropdown-link>
+                        </form>
+                    </x-slot>
+                </x-dropdown>
+            </div>
+
+            <!-- Hamburger -->
+            <div class="-me-2 flex items-center sm:hidden">
+                <button @click="open = ! open" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 focus:text-gray-500 transition duration-150 ease-in-out">
+                    <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
+                        <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        <path :class="{'hidden': ! open, 'inline-flex': open }" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Responsive Navigation Menu -->
+    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
+        <div class="pt-2 pb-3 space-y-1">
+            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
+                {{ __('Dashboard') }}
+            </x-responsive-nav-link>
+        </div>
+
+        <!-- Responsive Settings Options -->
+        <div class="pt-4 pb-1 border-t border-gray-200">
+            <div class="px-4">
+                <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
+                <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+            </div>
+
+            <div class="mt-3 space-y-1">
+                <x-responsive-nav-link :href="route('profile.edit')">
+                    {{ __('Profile') }}
+                </x-responsive-nav-link>
+
+                <!-- Authentication -->
+                <form method="POST" action="{{ route('logout') }}" data-saving="Signing out…">
+                    @csrf
+
+                    <x-responsive-nav-link :href="route('logout')"
+                            onclick="event.preventDefault();
+                                        this.closest('form').submit();">
+                        {{ __('Log Out') }}
+                    </x-responsive-nav-link>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+=================== resources/views/frontend/layouts/app.blade.php ===================
+<!DOCTYPE html>
+<html lang="en" x-data="themeManager()" :class="{ 'dark': isDark }">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    {{--
+    | SEO Meta Component
+    | Each page passes its own $seo array from the controller.
+    | If no $seo is passed, sensible defaults are used automatically.
+    --}}
+    <x-seo-meta
+        :title="$seo['title']           ?? config('app.name')"
+        :description="$seo['description'] ?? 'Explore stories, insights, and tutorials on Synthia.'"
+        :image="$seo['image']           ?? asset('images/og-default.jpg')"
+        :url="$seo['url']               ?? request()->url()"
+        :type="$seo['type']             ?? 'website'"
+        :author="$seo['author']         ?? null"
+        :published-at="$seo['publishedAt'] ?? null"
+    />
+
+    {{-- Fonts --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    {{--
+| RSS Feed Autodiscovery
+|
+| These <link> tags tell browsers and RSS readers that a feed exists.
+| When a user visits Synthia in a browser with an RSS extension installed,
+| the extension automatically detects the feed and offers to subscribe.
+| Without these tags, users have to manually find and enter the feed URL.
+--}}
+    <link rel="alternate"
+          type="application/rss+xml"
+          title="{{ config('app.name') }} — All Posts"
+          href="{{ route('feed.index') }}">
+
+    {{--
+    | If we are on a category page, also advertise the category-specific feed.
+    | $currentCategory is passed by the controller on category pages.
+    --}}
+    @isset($currentCategory)
+        <link rel="alternate"
+              type="application/rss+xml"
+              title="{{ config('app.name') }} — {{ $currentCategory->name }}"
+              href="{{ route('feed.category', $currentCategory->slug) }}">
+    @endisset
+
+    {{-- Tailwind via Vite --}}
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    @stack('head')
+    {{-- Prevent flash of wrong theme --}}
+    <script>
+        (function () {
+            const theme = localStorage.getItem('synthia-theme');
+            if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        })();
+    </script>
+
+    {{--
+| JSON-LD Structured Data
+| Injected per-page — only present when the controller passes these variables.
+| Each @isset check prevents errors on pages that do not pass these variables.
+--}}
+    @isset($schemaWebsite)
+        <script type="application/ld+json">
+            {!! $schemaWebsite !!}
+        </script>
+    @endisset
+
+    @isset($schemaBlogPost)
+        <script type="application/ld+json">
+            {!! $schemaBlogPost !!}
+        </script>
+    @endisset
+
+    @isset($schemaBreadcrumb)
+        <script type="application/ld+json">
+            {!! $schemaBreadcrumb !!}
+        </script>
+    @endisset
+
+    <style>
+        .font-display { font-family: 'Playfair Display', serif; }
+        .font-body    { font-family: 'Inter', sans-serif; }
+        *, *::before, *::after {
+            transition: background-color 0.3s ease, border-color 0.3s ease, color 0.2s ease;
+        }
+        .prose-content p  { margin-bottom: 1.25rem; line-height: 1.8; }
+        .prose-content h2 { font-size: 1.5rem; font-weight: 700; margin: 2rem 0 1rem; font-family: 'Playfair Display', serif; }
+        .prose-content h3 { font-size: 1.25rem; font-weight: 600; margin: 1.5rem 0 0.75rem; }
+        .prose-content ul { list-style: disc; padding-left: 1.5rem; margin-bottom: 1rem; }
+        .prose-content ol { list-style: decimal; padding-left: 1.5rem; margin-bottom: 1rem; }
+        .prose-content code { background: #f1f5f9; padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.875rem; }
+        .dark .prose-content code { background: #1e293b; }
+        .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    </style>
+
+    <x-favicon />
+</head>
+
+<body class="font-body bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200 antialiased">
+
+{{-- HEADER --}}
+@include('frontend.partials._header')
+
+{{-- MAIN CONTENT --}}
+<main class="min-h-screen">
+{{--    {{ $slot }}--}}
+
+    {{-- Flash error from admin panel redirect --}}
+
+    @yield('content')
+</main>
+
+{{-- FOOTER --}}
+@include('frontend.partials._footer')
+
+{{-- Alpine.js dark mode manager --}}
+<script>
+    function themeManager() {
+        return {
+            /*
+            | isDark drives the :class binding on <html>.
+            | We read from localStorage on init so the preference
+            | persists across page reloads.
+            */
+            isDark: localStorage.getItem('synthia-theme') === 'dark' ||
+                (!localStorage.getItem('synthia-theme') &&
+                    window.matchMedia('(prefers-color-scheme: dark)').matches),
+
+            toggle() {
+                this.isDark = !this.isDark;
+                // Persist the choice in localStorage
+                localStorage.setItem('synthia-theme', this.isDark ? 'dark' : 'light');
+            },
+        };
+    }
+</script>
+
+<x-toast />
+</body>
+</html>
+
+=================== resources/views/components/toast.blade.php ===================
+{{--
+| Global toast notifications. Included in each layout as <x-toast />.
+|
+| FROM A CONTROLLER:
+|     return back()->with('success', 'Post created.');      // success | error | warning | info
+|     return back()->with('toast', [
+|         'type' => 'success', 'title' => 'Post deleted', 'message' => 'Moved to trash.',
+|         'action' => ['label' => 'View trash', 'href' => route('admin.posts.trash')],
+|     ]);
+|
+| FROM JAVASCRIPT:
+|     toast.success('Saved.');   toast.error('Failed.');   toast.warning('Careful.');   toast.info('FYI.');
+|     toast.show({ type: 'success', title: 'Done', message: '...', duration: 8000,
+|                  action: { label: 'Undo', onClick: () => undo() } });
+|
+|     const id = toast.loading('Deleting…');                 // spinner, stays until updated
+|     toast.update(id, { type: 'success', message: 'Deleted.' });
+|
+|     toast.promise(fetch(url, opts).then(r => r.json()), {  // does all of the above for you
+|         loading: 'Saving…',
+|         success: (data) => data.message || 'Saved.',
+|         error:   'Could not save.',
+|     });
+|
+|     window.showToast('Saved.', 'success');                 // old API, still works
+|
+| Duration: success 4s, info 5s, warning 6.5s, error stays until closed.
+| Close with X, swipe sideways, or press Esc. Hovering pauses the timer.
+| <x-toast :validation="false" /> turns off the automatic "Please check the form" toast.
+--}}
+@props(['validation' => true])
+
+@php
+    $queue = [];
+
+    foreach (['success', 'error', 'warning', 'info'] as $type) {
+        $flash = session($type);
+        if (is_string($flash) && $flash !== '') {
+            $queue[] = ['type' => $type, 'message' => $flash];
+        }
+    }
+
+    $rich = session('toast');
+    if (is_array($rich) && ! empty($rich['message'])) {
+        $queue[] = $rich;
+    }
+
+    if ($validation && isset($errors) && $errors->any()) {
+        $problems = $errors->count();
+        $queue[] = [
+            'type'     => 'error',
+            'title'    => 'Please check the form',
+            'message'  => $problems === 1 ? 'There is 1 problem to fix.' : "There are {$problems} problems to fix.",
+            'duration' => 7000,
+        ];
+    }
+@endphp
+
+<div id="synt-region" class="synt-region" role="region" aria-label="Notifications" aria-live="polite"></div>
+
+<style>
+    .synt-region { position: fixed; z-index: 9999; top: 16px; left: 16px; right: 16px; display: flex; flex-direction: column; pointer-events: none; }
+    @media (min-width: 640px) { .synt-region { left: auto; right: 20px; top: 20px; width: 360px; } }
+
+    .synt-item { pointer-events: auto; margin-bottom: 10px;
+        transition: height .3s cubic-bezier(.4,0,.2,1) .06s, margin-bottom .3s cubic-bezier(.4,0,.2,1) .06s; }
+
+    .synt-card { --rgb: 99,102,241; position: relative; display: flex; align-items: flex-start; gap: 11px;
+        padding: 12px 38px 14px 14px; border-radius: 14px; overflow: hidden;
+        background: #ffffff; border: 1px solid #e5e7eb; color: #111827;
+        box-shadow: 0 10px 30px -10px rgba(17,24,39,.22), 0 2px 6px rgba(17,24,39,.06);
+        touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab;
+        animation: synt-in .42s cubic-bezier(.21,1.02,.73,1) backwards;
+        transition: transform .25s ease, opacity .25s ease; }
+    .synt-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: rgb(var(--rgb)); }
+    .synt-card.is-dragging { cursor: grabbing; transition: none; }
+    .synt-card.synt-bump { animation: synt-bump .3s ease; }
+    .synt-card.synt-swap { animation: synt-swap .3s ease backwards; }
+    .synt-item.is-leaving .synt-card { transition: transform .28s cubic-bezier(.4,0,1,1), opacity .24s ease-in; }
+
+    .synt-success { --rgb: 16,185,129; }
+    .synt-error   { --rgb: 239,68,68; }
+    .synt-warning { --rgb: 245,158,11; }
+    .synt-info    { --rgb: 99,102,241; }
+    .synt-loading { --rgb: 99,102,241; }
+
+    .synt-icon { flex: none; width: 28px; height: 28px; border-radius: 9999px; display: grid; place-items: center;
+        background: rgba(var(--rgb), .14); color: rgb(var(--rgb)); }
+    .synt-icon svg { width: 16px; height: 16px; }
+    .synt-spin { animation: synt-spin .8s linear infinite; }
+
+    .synt-body { flex: 1; min-width: 0; }
+    .synt-title { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.3; color: #111827; }
+    .synt-msg   { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: #4b5563; word-wrap: break-word; }
+    .synt-title + .synt-msg { margin-top: 1px; }
+    .synt-body > .synt-msg:first-child { margin-top: 4px; color: #111827; font-weight: 500; }
+
+    .synt-action { display: inline-block; margin-top: 8px; padding: 0; background: none; border: 0; cursor: pointer;
+        font-size: 12.5px; font-weight: 600; color: rgb(var(--rgb)); text-decoration: none; }
+    .synt-action:hover { text-decoration: underline; }
+
+    .synt-count { position: absolute; right: 40px; top: 11px; padding: 1px 7px; border-radius: 9999px;
+        font-size: 11px; font-weight: 700; background: rgba(var(--rgb), .15); color: rgb(var(--rgb)); }
+
+    .synt-close { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; display: grid; place-items: center;
+        border: 0; border-radius: 8px; background: transparent; color: #9ca3af; cursor: pointer; transition: background .15s, color .15s; }
+    .synt-close:hover { background: rgba(107,114,128,.15); color: #374151; }
+    .synt-close svg { width: 14px; height: 14px; }
+
+    .synt-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: rgb(var(--rgb)); opacity: .55;
+        transform-origin: left center; animation: synt-bar var(--dur, 4000ms) linear forwards; }
+    .synt-item:hover .synt-bar, .synt-item:focus-within .synt-bar, .synt-card.is-dragging .synt-bar { animation-play-state: paused; }
+
+    .dark .synt-card, [data-theme="dark"] .synt-card { background: #1f2937; border-color: #374151; color: #f9fafb;
+        box-shadow: 0 14px 34px -12px rgba(0,0,0,.65), 0 2px 6px rgba(0,0,0,.35); }
+    .dark .synt-title, [data-theme="dark"] .synt-title { color: #f9fafb; }
+    .dark .synt-msg, [data-theme="dark"] .synt-msg { color: #9ca3af; }
+    .dark .synt-body > .synt-msg:first-child, [data-theme="dark"] .synt-body > .synt-msg:first-child { color: #f3f4f6; }
+    .dark .synt-icon, [data-theme="dark"] .synt-icon { background: rgba(var(--rgb), .22); }
+    .dark .synt-close:hover, [data-theme="dark"] .synt-close:hover { background: rgba(255,255,255,.1); color: #e5e7eb; }
+
+    @keyframes synt-in   { from { opacity: 0; transform: translateX(28px) scale(.95); } to { opacity: 1; transform: none; } }
+    @keyframes synt-bar  { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    @keyframes synt-bump { 0% { transform: scale(1); } 40% { transform: scale(1.035); } 100% { transform: scale(1); } }
+    @keyframes synt-swap { from { opacity: .4; transform: scale(.97); } to { opacity: 1; transform: none; } }
+    @keyframes synt-spin { to { transform: rotate(360deg); } }
+    @media (max-width: 639px) { @keyframes synt-in { from { opacity: 0; transform: translateY(-16px) scale(.96); } to { opacity: 1; transform: none; } } }
+    @media (prefers-reduced-motion: reduce) {
+        .synt-card, .synt-item { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+</style>
+
+<script>
+    (function () {
+        var QUEUE = @json($queue, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+
+        if (!window.toast) {
+            var MAX_VISIBLE = 4;
+            var DEFAULTS = {
+                success: { duration: 4000, title: 'Success' },
+                info:    { duration: 5000, title: 'Heads up' },
+                warning: { duration: 6500, title: 'Warning' },
+                error:   { duration: 0,    title: 'Something went wrong' },   // 0 = stays until closed
+                loading: { duration: 0,    title: '' }
+            };
+            var ICONS = {
+                success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>',
+                error:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+                warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9L2.4 17.5A2 2 0 004.1 20.5h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>',
+                info:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v-4"/><path d="M12 8h.01"/><circle cx="12" cy="12" r="9"/></svg>',
+                loading: '<svg class="synt-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9" opacity=".25"/><path d="M21 12a9 9 0 00-9-9"/></svg>'
+            };
+            var CLOSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+            var counter = 0, pending = [];
+
+            function region() { return document.getElementById('synt-region'); }
+
+            function el(tag, cls, text) {
+                var node = document.createElement(tag);
+                if (cls) node.className = cls;
+                if (text) node.textContent = text;          // textContent: messages can never inject HTML
+                return node;
+            }
+
+            function findItem(id) {
+                var host = region();
+                return host ? Array.prototype.filter.call(host.children, function (c) { return c._id === id; })[0] : null;
+            }
+
+            function dismiss(target, dir) {
+                var item = (typeof target === 'number') ? findItem(target) : target;
+                if (!item || item._leaving) return;
+                item._leaving = true;
+
+                var card = item.firstChild;
+                item.style.height = item.offsetHeight + 'px';
+                void item.offsetHeight;                      // lock the height, then animate it to 0
+                item.classList.add('is-leaving');
+                card.style.transform = 'translateX(' + ((dir || 1) * 115) + '%) scale(.96)';
+                card.style.opacity = '0';
+                item.style.height = '0px';
+                item.style.marginBottom = '0px';
+
+                setTimeout(function () { if (item.parentNode) item.parentNode.removeChild(item); }, 380);
+            }
+
+            function enableSwipe(card, item) {
+                var startX = 0, dx = 0, startT = 0, dragging = false;
+
+                card.addEventListener('pointerdown', function (e) {
+                    if (e.button !== 0 || e.target.closest('button, a')) return;
+                    dragging = true; startX = e.clientX; startT = Date.now(); dx = 0;
+                    card.classList.add('is-dragging');
+                    try { card.setPointerCapture(e.pointerId); } catch (err) {}
+                });
+
+                card.addEventListener('pointermove', function (e) {
+                    if (!dragging) return;
+                    dx = e.clientX - startX;
+                    card.style.transform = 'translateX(' + dx + 'px)';
+                    card.style.opacity = String(Math.max(0.25, 1 - Math.abs(dx) / 260));
+                });
+
+                function end() {
+                    if (!dragging) return;
+                    dragging = false;
+                    card.classList.remove('is-dragging');
+                    var speed = Math.abs(dx) / Math.max(Date.now() - startT, 1);
+                    if (Math.abs(dx) > 90 || (speed > 0.6 && Math.abs(dx) > 30)) {
+                        dismiss(item, dx >= 0 ? 1 : -1);
+                    } else {
+                        card.style.transform = ''; card.style.opacity = '';
+                    }
+                }
+                card.addEventListener('pointerup', end);
+                card.addEventListener('pointercancel', end);
+            }
+
+            function normalise(o) {
+                o = o || {};
+                var type = DEFAULTS[o.type] ? o.type : 'info';
+                return {
+                    type: type,
+                    message: (o.message === undefined || o.message === null) ? '' : String(o.message),
+                    title: (o.title === false || o.title === '') ? '' : (o.title || DEFAULTS[type].title),
+                    duration: (typeof o.duration === 'number') ? o.duration : DEFAULTS[type].duration,
+                    action: o.action
+                };
+            }
+
+            // Builds the visible card for a toast. Used by show() and update().
+            function render(item, n, swapped) {
+                var card = el('div', 'synt-card synt-' + n.type + (swapped ? ' synt-swap' : ''));
+                card.setAttribute('role', (n.type === 'error' || n.type === 'warning') ? 'alert' : 'status');
+
+                var icon = el('span', 'synt-icon'); icon.innerHTML = ICONS[n.type];
+                var body = el('div', 'synt-body');
+                if (n.title)   body.appendChild(el('p', 'synt-title', n.title));
+                if (n.message) body.appendChild(el('p', 'synt-msg', n.message));
+
+                if (n.action && n.action.label) {
+                    var isLink = !!n.action.href && !/^\s*javascript:/i.test(n.action.href);
+                    var act = el(isLink ? 'a' : 'button', 'synt-action', n.action.label);
+                    if (isLink) act.href = n.action.href; else act.type = 'button';
+                    act.addEventListener('click', function () {
+                        if (typeof n.action.onClick === 'function') n.action.onClick();
+                        dismiss(item, 1);
+                    });
+                    body.appendChild(act);
+                }
+
+                var badge = el('span', 'synt-count'); badge.hidden = true;
+
+                var close = el('button', 'synt-close');
+                close.type = 'button';
+                close.setAttribute('aria-label', 'Dismiss notification');
+                close.innerHTML = CLOSE;
+                close.addEventListener('click', function (e) { e.stopPropagation(); dismiss(item, 1); });
+
+                card.appendChild(icon); card.appendChild(body); card.appendChild(badge); card.appendChild(close);
+
+                item._bar = null;
+                if (n.duration > 0) {
+                    var bar = el('span', 'synt-bar');
+                    card.style.setProperty('--dur', n.duration + 'ms');
+                    bar.addEventListener('animationend', function (e) { if (e.animationName === 'synt-bar') dismiss(item, 1); });
+                    card.appendChild(bar);
+                    item._bar = bar;
+                }
+
+                item._badge = badge;
+                item._count = 1;
+                item._key = n.type + '|' + n.title + '|' + n.message;
+
+                enableSwipe(card, item);
+                return card;
+            }
+
+            function show(o) {
+                var n = normalise(o);
+                if (!n.message && !n.title) return null;
+
+                var host = region();
+                if (!host) { pending.push(o); return null; }
+
+                // Same toast already on screen: count it and restart its timer instead of stacking copies.
+                var key = n.type + '|' + n.title + '|' + n.message;
+                var dup = n.type === 'loading' ? null :
+                    Array.prototype.filter.call(host.children, function (c) { return c._key === key && !c._leaving; })[0];
+                if (dup) {
+                    dup._count++;
+                    dup._badge.textContent = '×' + dup._count;
+                    dup._badge.hidden = false;
+                    if (dup._bar) { dup._bar.style.animation = 'none'; void dup._bar.offsetWidth; dup._bar.style.animation = ''; }
+                    dup.firstChild.classList.remove('synt-bump'); void dup.firstChild.offsetWidth; dup.firstChild.classList.add('synt-bump');
+                    return dup._id;
+                }
+
+                var item = el('div', 'synt-item');
+                item._id = ++counter;
+                item.appendChild(render(item, n, false));
+                host.appendChild(item);
+
+                var live = Array.prototype.filter.call(host.children, function (c) { return !c._leaving; });
+                while (live.length > MAX_VISIBLE) dismiss(live.shift(), 1);
+
+                return item._id;
+            }
+
+            // Change a toast that is already on screen (for example loading -> success).
+            function update(id, o) {
+                var item = findItem(id);
+                if (!item || item._leaving) return show(o);   // the user closed it: show the result as a new toast
+                item.removeChild(item.firstChild);
+                item.appendChild(render(item, normalise(o), true));
+                return id;
+            }
+
+            function promise(source, msgs) {
+                msgs = msgs || {};
+                var id = show({ type: 'loading', message: msgs.loading || 'Working…' });
+                var run;
+                try { run = (typeof source === 'function') ? source() : source; } catch (e) { run = Promise.reject(e); }
+
+                return Promise.resolve(run).then(function (result) {
+                    update(id, { type: 'success', message: typeof msgs.success === 'function' ? msgs.success(result) : (msgs.success || 'Done.') });
+                    return result;
+                }, function (err) {
+                    update(id, { type: 'error', message: typeof msgs.error === 'function' ? msgs.error(err) : (msgs.error || 'Something went wrong.') });
+                    throw err;
+                });
+            }
+
+            window.toast = {
+                show:    show,
+                success: function (m, o) { return show(Object.assign({ type: 'success', message: m }, o)); },
+                error:   function (m, o) { return show(Object.assign({ type: 'error',   message: m }, o)); },
+                warning: function (m, o) { return show(Object.assign({ type: 'warning', message: m }, o)); },
+                info:    function (m, o) { return show(Object.assign({ type: 'info',    message: m }, o)); },
+                loading: function (m, o) { return show(Object.assign({ type: 'loading', message: m }, o)); },
+                update:  update,
+                promise: promise,
+                dismiss: dismiss,
+                clear:   function () { var h = region(); if (h) Array.prototype.slice.call(h.children).forEach(function (c) { dismiss(c, 1); }); }
+            };
+
+            // Old API used by your existing scripts: showToast(message, type, duration)
+            window.showToast    = function (message, type, duration) { return show({ type: type || 'success', message: message, duration: duration }); };
+            window.synthiaToast = window.showToast;
+
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape') window.toast.clear(); });
+            document.addEventListener('DOMContentLoaded', function () { pending.splice(0).forEach(show); });
+        }
+
+        // Flash messages from the session (fired once per page load)
+        if (!window.__toastFlashFired) {
+            window.__toastFlashFired = true;
+            var fire = function () {
+                QUEUE.forEach(function (q, i) { setTimeout(function () { window.toast.show(q); }, 250 + i * 120); });
+            };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fire); else fire();
+        }
+    })();
+</script>
+
+<script>
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (e.defaultPrevented) return;                          // a confirm() said no, or JS handles the form
+        if (form.hasAttribute('data-no-spinner')) return;
+        if ((form.method || 'get').toLowerCase() === 'get') return;
+        if (form.target === '_blank') return;
+
+        var btn = e.submitter;
+        setTimeout(function () {                                 // after the browser has read the form data
+            if (btn) { btn.disabled = true; btn.style.opacity = '.6'; btn.style.cursor = 'wait'; }
+        }, 0);
+
+        if (window.toast) window.toast.loading(form.getAttribute('data-saving') || 'Saving…');
+    });
+
+    // Returning with the Back button: reset the "saving" state
+    window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+</script>
+
+=================== resources/js/app.js ===================
+import './bootstrap';
+import './editor';
+import './code-copy';
+import './autosave';
+import Alpine from 'alpinejs';
+
+window.Alpine = Alpine;
+
+Alpine.start();
+
+import { initTableOfContents, initActiveHeadingTracking, smoothScrollToHeading } from './toc';
+
+document.addEventListener('DOMContentLoaded', function () {
+    if (document.getElementById('toc-wrapper')) {
+        const headings = initTableOfContents();
+
+        if (headings && headings.length > 0) {
+            initActiveHeadingTracking(headings);
+        }
+        document.addEventListener('click', function (e) {
+            const tocLink = e.target.closest('[data-toc-link]');
+            if (!tocLink) return;
+            e.preventDefault();
+            const headingId = tocLink.dataset.tocLink;
+            smoothScrollToHeading(headingId);
+        });
+    }
+});
+
+=================== resources/js/bootstrap.js ===================
+import axios from 'axios';
+window.axios = axios;
+
+window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
+
+=================== vite.config.js ===================
+import { defineConfig } from 'vite';
+import laravel from 'laravel-vite-plugin';
+
+export default defineConfig({
+    plugins: [
+        laravel({
+            input: ['resources/css/app.css', 'resources/js/app.js'],
+            refresh: true,
+        }),
+    ],
+});
+
+=================== package.json ===================
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite"
+    },
+    "devDependencies": {
+        "@tailwindcss/forms": "^0.5.2",
+        "@tailwindcss/typography": "^0.5.19",
+        "@tailwindcss/vite": "^4.0.0",
+        "alpinejs": "^3.4.2",
+        "autoprefixer": "^10.4.2",
+        "axios": "^1.11.0",
+        "concurrently": "^9.0.1",
+        "laravel-vite-plugin": "^3.0.0",
+        "postcss": "^8.4.31",
+        "tailwindcss": "^3.1.0",
+        "vite": "^8.0.0"
+    },
+    "dependencies": {
+        "@tiptap/core": "^3.22.4",
+        "@tiptap/extension-character-count": "^3.22.4",
+        "@tiptap/extension-code-block-lowlight": "^3.22.4",
+        "@tiptap/extension-image": "^3.22.4",
+        "@tiptap/extension-link": "^3.22.4",
+        "@tiptap/extension-placeholder": "^3.22.4",
+        "@tiptap/pm": "^3.22.4",
+        "@tiptap/starter-kit": "^3.22.4",
+        "lowlight": "^3.3.0"
+    }
+}
+
+=================== composer.json ===================
+{
+    "$schema": "https://getcomposer.org/schema.json",
+    "name": "laravel/laravel",
+    "type": "project",
+    "description": "The skeleton application for the Laravel framework.",
+    "keywords": ["laravel", "framework"],
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "bacon/bacon-qr-code": "^3.1",
+        "barryvdh/laravel-dompdf": "^3.1",
+        "intervention/image": "^3.0",
+        "laravel/framework": "^13.0",
+        "laravel/socialite": "^5.28",
+        "laravel/tinker": "^3.0",
+        "mews/purifier": "^3.4",
+        "pragmarx/google2fa-laravel": "^3.0",
+        "spatie/laravel-permission": "^7.2"
+    },
+    "require-dev": {
+        "barryvdh/laravel-debugbar": "^4.2",
+        "fakerphp/faker": "^1.23",
+        "laravel/breeze": "^2.4",
+        "laravel/pail": "^1.2.5",
+        "laravel/pint": "^1.27",
+        "mockery/mockery": "^1.6",
+        "nunomaduro/collision": "^8.6",
+        "phpunit/phpunit": "^12.5.12"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "setup": [
+            "composer install",
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
+            "@php artisan key:generate",
+            "@php artisan migrate --force",
+            "npm install",
+            "npm run build"
+        ],
+        "dev": [
+            "Composer\\Config::disableProcessTimeout",
+            "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1 --timeout=0\" \"npm run dev\" --names=server,queue,vite --kill-others"
+        ],
+        "test": [
+            "@php artisan config:clear --ansi",
+            "@php artisan test"
+        ],
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ],
+        "post-update-cmd": [
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
+        ],
+        "post-root-package-install": [
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+        ],
+        "post-create-project-cmd": [
+            "@php artisan key:generate --ansi",
+            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
+            "@php artisan migrate --graceful --ansi"
+        ],
+        "pre-package-uninstall": [
+            "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ]
+    },
+    "extra": {
+        "laravel": {
+            "dont-discover": []
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
+
+=================== bootstrap/app.php ===================
+<?php
+
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+
+        /*
+       |----------------------------------------------------------------------
+       | Register Spatie Permission Middleware Aliases
+       |----------------------------------------------------------------------
+       | 'role'       → checks if user has a given role
+       | 'permission' → checks if user has a given permission
+       | 'role_or_permission' → checks either
+       |
+       | Usage in routes:
+       |   Route::middleware('role:admin')->group(...)
+       |   Route::middleware('permission:manage users')->group(...)
+       */
+        $middleware->alias([
+            'role'               => \Spatie\Permission\Middleware\RoleMiddleware::class,
+            'permission'         => \Spatie\Permission\Middleware\PermissionMiddleware::class,
+            'role_or_permission' => \Spatie\Permission\Middleware\RoleOrPermissionMiddleware::class,
+
+            // Our custom middleware
+            'admin.access' => \App\Http\Middleware\EnsureUserHasAdminAccess::class,
+
+            'require.2fa' => \App\Http\Middleware\RequireTwoFactor::class,
+            'maintenance.mode' => \App\Http\Middleware\MaintenanceMode::class,
+        ]);
+
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        //
+    })->create();
+
+=================== routes/channels.php ===================
+cat: routes/channels.php: No such file or directory
+
+=================== routes/console.php ===================
+<?php
+
+use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\DB;
+
+/*
+|--------------------------------------------------------------------------
+| Console Routes — Laravel 11+ scheduling
+|--------------------------------------------------------------------------
+| This file is where you define all scheduled tasks for your application.
+| The Schedule facade lets you chain frequency methods to control when
+| each command runs.
+|
+| The server only needs ONE cron entry:
+|   * * * * * cd /path-to-your-project && php artisan schedule:run >> /dev/null 2>&1
+|
+| Laravel then manages all the timing internally from this file.
+*/
+
+Schedule::command('posts:publish-scheduled')->everyMinute()->withoutOverlapping()->runInBackground();
+
+
+// Queue Monitor - Every 5 minutes
+Schedule::command('queue:monitor-synthia')->everyFiveMinutes()->runInBackground()->appendOutputTo(storage_path('logs/queue-monitor.log'));
+
+Schedule::command('digest:send-weekly')->weeklyOn(1, '09:00')->withoutOverlapping()->runInBackground();
+
+Schedule::command('activity:prune')->dailyAt('02:00');
+
+
+
+Schedule::command('trending:recalculate')->everySixHours();
+
+// Keep your existing scheduled commands here too
+Schedule::command('activity:prune')->dailyAt('02:00');
+
+Schedule::command('report:weekly')->weeklyOn(1, '9:00');
+// weeklyOn(1, '9:00') = every Monday at 9:00 AM
+
+// Keep the visit log for 180 days
+Schedule::call(fn () => DB::table('post_view_logs')->where('viewed_at', '<', now()->subDays(180))->delete())
+    ->daily();
+
+=================== app/Models/User.php ===================
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Notifications\Auth\ResetPasswordNotification;
+use App\Notifications\Auth\VerifyEmailNotification;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Traits\HasRoles;
+use App\Models\Follow;
+use App\Models\UserBadge;
+use App\Models\Badge;
+
+class User extends Authenticatable implements MustVerifyEmail
+{
+    /*
+    |--------------------------------------------------------------------------
+    | Traits
+    |--------------------------------------------------------------------------
+    | Notifiable  → allows sending notifications (email, SMS, etc.)
+    | HasRoles    → Spatie trait for role/permission support
+    */
+    use HasFactory, Notifiable, HasRoles;
+
+    /*
+    |--------------------------------------------------------------------------
+    | Fillable Fields
+    |--------------------------------------------------------------------------
+    | Includes both original fields and the new profile fields we added
+    | via the second migration (avatar, username, bio, status, last_login_at).
+    */
+    protected $fillable = [
+        'name',
+        'username',
+        'email',
+        'password',
+        'avatar',
+        'google_id',
+        'bio',
+        'status',
+        'last_login_at',
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hidden Fields
+    |--------------------------------------------------------------------------
+    | These fields are excluded when the model is serialized to JSON/array.
+    | Never expose password or remember_token to the frontend.
+    */
+    protected $hidden = [
+        'password',
+        'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes'
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Casts
+    |--------------------------------------------------------------------------
+    | Automatically converts DB values to proper PHP types.
+    | 'password' => 'hashed' means Laravel auto-hashes on assignment —
+    | so you NEVER need Hash::make() manually when using $user->password = '...'.
+    */
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'last_login_at'     => 'datetime',
+        'password'          => 'hashed',
+        'two_factor_confirmed_at' => 'datetime',
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Accessors
+    |--------------------------------------------------------------------------
+    | Virtual attributes computed from existing data.
+    | Access like a normal property: $user->avatar_url
+    */
+
+    /**
+     * Returns the full public URL of the user's avatar.
+     * Falls back to a UI-generated avatar using their initials via
+     * the free UI Avatars service — no broken image links ever.
+     */
+    public function getAvatarUrlAttribute(): string
+    {
+        return $this->avatar
+            ? asset('storage/' . $this->avatar)
+            : 'https://ui-avatars.com/api/?name=' . urlencode($this->name) . '&background=6366f1&color=fff&size=128';
+    }
+
+    /**
+     * Returns a human-readable status label with a color hint.
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            'active'   => 'Active',
+            'inactive' => 'Inactive',
+            default    => 'Unknown',
+        };
+    }
+
+    /**
+     * Returns display name — username if set, otherwise full name.
+     */
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->username ?? $this->name;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Relationships
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * A user has written many posts.
+     * Foreign key: posts.user_id
+     */
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class);
+    }
+
+    /**
+     * A user has written many comments.
+     * Foreign key: comments.user_id
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    /**
+     * A user has many claps (reactions on posts).
+     * Foreign key: claps.user_id
+     */
+    public function claps(): HasMany
+    {
+        return $this->hasMany(Clap::class);
+    }
+
+    /**
+     * A user has many bookmarks.
+     * Foreign key: bookmarks.user_id
+     */
+    public function bookmarks(): HasMany
+    {
+        return $this->hasMany(Bookmark::class);
+    }
+
+    /**
+     * Users this user is following.
+     * follower_id = this user, following_id = people they follow.
+     *
+     * Usage: $user->following → collection of users they follow
+     */
+    public function following(): HasMany
+    {
+        return $this->hasMany(Follow::class, 'follower_id');
+    }
+
+    /**
+     * Users who follow this user.
+     * following_id = this user, follower_id = their followers.
+     *
+     * Usage: $user->followers → collection of users who follow them
+     */
+    public function followers(): HasMany
+    {
+        return $this->hasMany(Follow::class, 'following_id');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Helper Methods
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Check if this user is following another user.
+     * Usage: $currentUser->isFollowing($otherUser)
+     */
+    public function isFollowing(User $user): bool
+    {
+        return $this->following()->where('following_id', $user->id)->exists();
+    }
+
+    /**
+     * Delete the old avatar file from storage.
+     * Called before uploading a new one in the controller.
+     */
+
+    public function follow(User $user): void
+    {
+        /*
+        | We use firstOrCreate instead of create to prevent duplicates
+        | at the application level. The database unique constraint is
+        | the final safety net.
+        |
+        | firstOrCreate checks: does a row with these values exist?
+        |   Yes → return existing row (do nothing)
+        |   No  → create a new row
+        */
+        $this->following()->firstOrCreate([
+            'following_id' => $user->id,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | unfollow() — Unfollow a user
+    |--------------------------------------------------------------------------
+    | Deletes the follow record.
+    | Safe to call even if not following — delete() on empty result does nothing.
+    |
+    | Usage: auth()->user()->unfollow($author)
+    */
+    public function unfollow(User $user): void
+    {
+        $this->following()
+            ->where('following_id', $user->id)
+            ->delete();
+    }
+
+    /*
+    | Reading history relationship.
+    */
+    public function readingHistory()
+    {
+        return $this->hasMany(ReadingHistory::class);
+    }
+
+
+    public function deleteAvatar(): void
+    {
+        if ($this->avatar) {
+            Storage::disk('public')->delete($this->avatar);
+        }
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification());
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new ResetPasswordNotification($token));
+    }
+
+    public function readingLists(): HasMany
+    {
+        return $this->hasMany(ReadingList::class);
+    }
+
+    public function badges()
+    {
+        return $this->belongsToMany(Badge::class, 'user_badges')
+            ->withPivot('earned_at', 'awarded_by')
+            ->orderByPivot('earned_at', 'desc');
+    }
+
+    public function userBadges(): HasMany
+    {
+        return $this->hasMany(UserBadge::class);
+    }
+
+    /*
+    | Check if this user already has a specific badge.
+    */
+    public function hasBadge(int $badgeId): bool
+    {
+        return $this->userBadges()->where('badge_id', $badgeId)->exists();
+    }
+
+
+    /*
+    | Returns true if 2FA is fully set up and confirmed.
+    */
+    public function hasTwoFactorEnabled(): bool
+    {
+        return ! is_null($this->two_factor_confirmed_at) && ! is_null($this->two_factor_secret);
+    }
+
+    /*
+    | Returns true if 2FA setup has been started but not yet confirmed.
+    */
+    public function hasTwoFactorPending(): bool
+    {
+        return !is_null($this->two_factor_secret) && is_null($this->two_factor_confirmed_at);
+    }
+
+    /*
+    | Decrypt and return the TOTP secret.
+    */
+    public function decryptedTwoFactorSecret(): ?string
+    {
+        if (is_null($this->two_factor_secret)) {
+            return null;
+        }
+
+        try {
+            return decrypt($this->two_factor_secret);
+        } catch (\Throwable $e) {
+            return null;   // unreadable, for example APP_KEY changed after it was saved
+        }
+    }
+
+    /*
+    | Return recovery codes as a Collection of plain-text codes.
+    | Recovery codes are stored as JSON array of bcrypt hashes.
+    | We store the plain codes separately in the session at generation time.
+    */
+    public function getRecoveryCodes(): array
+    {
+        if (is_null($this->two_factor_recovery_codes)) {
+            return [];
+        }
+
+        try {
+            return json_decode(decrypt($this->two_factor_recovery_codes), true) ?: [];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+}
+
+=================== app/Models/Follow.php ===================
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Follow extends Model
+{
+    /*
+    |--------------------------------------------------------------------------
+    | Fillable Fields
+    |--------------------------------------------------------------------------
+    | follower_id  → the user who is doing the following (I follow you)
+    | following_id → the user who is being followed (you are followed)
+    |
+    | Both are foreign keys pointing to the users table.
+    | This is a self-referential relationship — users table references itself.
+    */
+    protected $fillable = [
+        'follower_id',
+        'following_id',
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Relationships
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * The user who is doing the following.
+     * "I am the follower."
+     *
+     * Example: $follow->follower → returns the User model of the person
+     *          who clicked Follow.
+     */
+    public function follower(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'follower_id');
+    }
+
+    /**
+     * The user who is being followed.
+     * "I am being followed."
+     *
+     * Example: $follow->following → returns the User model of the author
+     *          that was followed.
+     *
+     * Why 'following_id' as second argument?
+     * Laravel's default assumption is that the foreign key is named
+     * after the relationship method (following_id) — but since this
+     * relationship is on the same users table, we must be explicit
+     * to avoid confusion with the other foreign key.
+     */
+    public function following(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'following_id');
+    }
+
+     /*
+    | The author being followed.
+    */
+    public function followedAuthor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'following_id');
+    }
+}
+
+=================== app/Models/Post.php ===================
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
+use App\Models\Clap;
+use App\Models\Bookmark;
+use App\Models\Reaction;
+use App\Models\Series;
+use App\Models\SeriesPost;
+use App\Models\PostRevision;
+use App\Models\PostTrendingScore;
+
+
+
+class Post extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    /*
+    |--------------------------------------------------------------------------
+    | $with — Always eager load these relationships automatically
+    |--------------------------------------------------------------------------
+    | These relationships load automatically on EVERY Post query.
+    | Post::all(), Post::find(1), Post::paginate() — all include these.
+    |
+    | WHY only user and category here?
+    | These are needed on virtually every page that shows a post.
+    | We do NOT add tags here because not every page needs tags,
+    | and loading tags on queries that do not need them wastes memory.
+    | Tags are added explicitly with with('tags') where needed.
+    |
+    | IMPORTANT: $with runs even on admin queries. Keep it minimal.
+    | Over-eager loading (too many relationships in $with) is also bad.
+    */
+    protected $with = ['user', 'category'];
+    protected $fillable = [
+        'user_id',
+        'category_id',
+        'title',
+        'slug',
+        'content',
+        'views',
+        'cover_image',
+        'status',
+        'is_featured',
+        'ai_summary',
+        'ai_metadata',
+        'published_at',
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Casts
+    |--------------------------------------------------------------------------
+    | Automatically cast DB column types to PHP types when reading the model.
+    | 'ai_metadata' is stored as JSON in the DB but will be decoded to an array.
+    | 'published_at' is a timestamp — cast to Carbon instance for easy formatting.
+    | 'is_featured' cast to boolean so we get true/false instead of 0/1.
+    */
+    protected $casts = [
+        'ai_metadata'  => 'array',
+        'published_at' => 'datetime',
+        'is_featured'  => 'boolean',
+    ];
+
+    /*
+    |--------------------------------------------------------------------------
+    | Model Boot — Auto Slug Generation
+    |--------------------------------------------------------------------------
+    | The `booted()` method runs lifecycle hooks. Here we auto-generate a
+    | unique slug from the title before creating or updating if none is given.
+    */
+    protected static function booted(): void
+    {
+        static::creating(function ($post) {
+            if (empty($post->slug)) {
+                $post->slug = static::generateUniqueSlug($post->title);
+            }
+        });
+
+        static::updating(function ($post) {
+            if (empty($post->slug)) {
+                $post->slug = static::generateUniqueSlug($post->title, $post->id);
+            }
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Unique Slug Generator
+    |--------------------------------------------------------------------------
+    | Generates a slug from the title, then checks DB for duplicates.
+    | If "my-post" exists, it tries "my-post-1", "my-post-2", etc.
+    | We exclude the current post ID on update to avoid false conflicts.
+    */
+    protected static function generateUniqueSlug(string $title, ?int $ignoreId = null): string
+    {
+        $slug = Str::slug($title);
+        $original = $slug;
+        $count = 1;
+
+        while (
+        static::where('slug', $slug)
+            ->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))
+            ->exists()
+        ) {
+            $slug = $original . '-' . $count++;
+        }
+
+        return $slug;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Relationships
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * A post belongs to a single user (the author).
+     * Foreign key: posts.user_id → users.id
+     */
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * A post belongs to one category.
+     * Foreign key: posts.category_id → categories.id
+     */
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tags Relationship
+    |--------------------------------------------------------------------------
+    | A post can have many tags, and a tag can belong to many posts.
+    | This is managed through the post_tag pivot table.
+    |
+    | withTimestamps() is NOT called here because your post_tag migration
+    | does not include created_at/updated_at columns.
+    |
+    | Usage:
+    |   $post->tags                          → collection of tags
+    |   $post->tags->pluck('name')           → ['laravel', 'php']
+    |   $post->tags()->sync([1, 3, 5])       → replace all tags
+    |   $post->tags()->attach($tagId)        → add a tag
+    |   $post->tags()->detach($tagId)        → remove a tag
+    */
+    public function tags()
+    {
+        return $this->belongsToMany(Tag::class, 'post_tag');
+    }
+
+
+    /**
+     * A post has many comments.
+     * Foreign key: comments.post_id
+     *
+     * Usage:
+     *   $post->comments                    → all comments (approved + pending)
+     *   $post->comments()->approved()->get() → only approved comments
+     *   $post->comments()->count()          → total comment count
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Scopes (Query Helpers)
+    |--------------------------------------------------------------------------
+    | Local scopes let you chain reusable query conditions cleanly.
+    | Usage: Post::published()->get() or Post::featured()->latest()->get()
+    */
+
+    /** Only return published posts */
+    public function scopePublished($query)
+    {
+        return $query->where('status', 'published');
+    }
+
+    /** Only return featured posts */
+    public function scopeFeatured($query)
+    {
+        return $query->where('is_featured', true);
+    }
+
+    /** Only return draft posts */
+    public function scopeDraft($query)
+    {
+        return $query->where('status', 'draft');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Accessors (Computed Attributes)
+    |--------------------------------------------------------------------------
+    | Accessors let you add virtual read-only attributes to a model.
+    | Access like: $post->cover_image_url
+    */
+
+    /*
+| Cover image URL, or the default placeholder when the post has no cover.
+| No exists() check: that was one disk lookup per post on every list page.
+*/
+    public function getCoverImageUrlAttribute(): string
+    {
+        return $this->cover_image
+            ? asset('storage/' . $this->cover_image)
+            : asset('images/default-cover.svg');
+    }
+
+    /**
+     * Returns a human-readable label for the status badge.
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            'published' => 'Published',
+            'scheduled'  => 'Scheduled',
+            default      => 'Draft',
+        };
+    }
+
+    /*
+|--------------------------------------------------------------------------
+| Claps Relationship
+|--------------------------------------------------------------------------
+| A post has many clap records — one per user who has clapped.
+| The total clap count is the SUM of all count values, not the
+| number of rows. This is because each user can clap multiple times
+| and their total is stored in a single row.
+|
+| Example:
+|   User A clapped 5 times → one row with count=5
+|   User B clapped 3 times → one row with count=3
+|   Total claps on post = 5+3 = 8 (not 2 rows)
+*/
+    public function claps()
+    {
+        return $this->hasMany(Clap::class);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | totalClaps() — Sum of all clap counts on this post
+    |--------------------------------------------------------------------------
+    | We use sum('count') not count() because each row stores how many
+    | times that user clapped — not just whether they clapped.
+    |
+    | Usage: $post->totalClaps()
+    */
+    public function totalClaps(): int
+    {
+        return $this->claps()->sum('count');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | userClaps() — How many times the current user has clapped
+    |--------------------------------------------------------------------------
+    | Returns 0 if:
+    |   - No user is logged in
+    |   - The logged-in user has never clapped on this post
+    |
+    | Usage: $post->userClaps()
+    */
+    public function userClaps(): int
+    {
+        if (!auth()->check()) {
+            return 0;
+        }
+
+        $clap = $this->claps()
+            ->where('user_id', auth()->id())
+            ->first();
+
+        return $clap ? $clap->count : 0;
+    }
+
+    /*
+|--------------------------------------------------------------------------
+| Bookmarks Relationship
+|--------------------------------------------------------------------------
+| A post can be bookmarked by many users.
+| Each bookmark is one row in the bookmarks table.
+|
+| Usage:
+|   $post->bookmarks          → collection of all bookmark records
+|   $post->bookmarks()->count() → how many users bookmarked this post
+*/
+    public function bookmarks()
+    {
+        return $this->hasMany(Bookmark::class);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | isBookmarkedBy() — Check if a specific user bookmarked this post
+    |--------------------------------------------------------------------------
+    | Returns true or false.
+    |
+    | Usage in controllers:
+    |   $post->isBookmarkedBy(auth()->user())
+    |
+    | Usage in views:
+    |   @if($post->isBookmarkedBy(auth()->user()))
+    |
+    | WHY a method instead of a property?
+    | Because we need to pass the user — a property cannot take arguments.
+    */
+    public function isBookmarkedBy(?User $user): bool
+    {
+        if (!$user) {
+            return false; // guests can never have bookmarks
+        }
+
+        /*
+        | exists() is more efficient than count() > 0 or first() !== null
+        | because it stops as soon as it finds one matching row.
+        | The SQL it runs:
+        | SELECT EXISTS(SELECT 1 FROM bookmarks WHERE post_id=X AND user_id=Y)
+        */
+        return $this->bookmarks()
+            ->where('user_id', $user->id)
+            ->exists();
+    }
+
+    /*
+|--------------------------------------------------------------------------
+| formattedViews() — Human-readable view count
+|--------------------------------------------------------------------------
+| 1234    → "1,234"
+| 12345   → "12.3K"
+| 1234567 → "1.2M"
+*/
+    public function getFormattedViewsAttribute(): string
+    {
+        $views = $this->views ?? 0;
+
+        if ($views >= 1_000_000) {
+            return round($views / 1_000_000, 1) . 'M';
+        }
+
+        if ($views >= 10_000) {
+            return round($views / 1_000, 1) . 'K';
+        }
+
+        return number_format($views);
+    }
+
+
+    /*
+| reactions() relationship
+*/
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(Reaction::class);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | getReactionCounts() — Get count of each reaction type for this post
+    |--------------------------------------------------------------------------
+    | Returns an array like:
+    |   ['like' => 5, 'insightful' => 2, 'love' => 8, 'funny' => 1]
+    |
+    | We use a single query with groupBy instead of four separate
+    | COUNT queries — much more efficient.
+    */
+    public function getReactionCounts(): array
+    {
+        $counts = $this->reactions()
+            ->selectRaw('type, COUNT(*) as count')
+            ->groupBy('type')
+            ->pluck('count', 'type')
+            ->toArray();
+
+        /*
+        | Ensure all four types are present even if count is 0.
+        | This prevents "undefined index" errors in the blade view.
+        */
+        return array_merge(
+            ['like' => 0, 'insightful' => 0, 'love' => 0, 'funny' => 0],
+            $counts
+        );
+    }
+
+
+    /*
+    | A post can belong to multiple series.
+    | We return the first series for convenience on the post page.
+    */
+    public function series(): BelongsToMany
+    {
+        return $this->belongsToMany(Series::class, 'series_posts')
+            ->withPivot('order')
+            ->orderByPivot('order', 'asc');
+    }
+
+    /*
+    | Get the first series this post belongs to (most posts are in one series).
+    | Returns null if this post is not part of any series.
+    */
+    public function getFirstSeriesAttribute(): ?Series
+    {
+        return $this->series->first();
+    }
+
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(PostRevision::class)->orderByDesc('created_at');
+    }
+
+
+    public function trendingScore(): HasOne
+    {
+        return $this->hasOne(PostTrendingScore::class);
+    }
+
+    public function isTrending(): bool
+    {
+        return $this->trendingScore()->exists();
+    }
+}
+
+=================== app/Http/Controllers/Frontend/FollowController.php ===================
+<?php
+
+namespace App\Http\Controllers\Frontend;
+
+use App\Http\Controllers\Controller;
+use App\Jobs\SendNewFollowerNotificationJob;
+use App\Models\Follow;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+
+class FollowController extends Controller
+{
+
+    public function toggle(Request $request, User $author): JsonResponse
+    {
+        /*
+        |----------------------------------------------------------------------
+        | Guard 1: Cannot follow yourself
+        |----------------------------------------------------------------------
+        */
+        if (auth()->id() === $author->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You cannot follow yourself.',
+            ], 403);
+        }
+
+        /*
+        |----------------------------------------------------------------------
+        | Guard 2: Author must be an active user
+        |----------------------------------------------------------------------
+        | Do not allow following inactive/banned users.
+        */
+        if ($author->status !== 'active') {
+            return response()->json([
+                'success' => false,
+                'message' => 'This user account is not active.',
+            ], 403);
+        }
+
+        $currentUser = auth()->user();
+
+        /*
+        |----------------------------------------------------------------------
+        | Check current follow state and toggle
+        |----------------------------------------------------------------------
+        */
+        if ($currentUser->isFollowing($author)) {
+            $currentUser->unfollow($author);
+            $isNowFollowing = false;
+            $message        = 'Unfollowed ' . $author->display_name;
+
+        } else {
+            $currentUser->follow($author);
+            $isNowFollowing = true;
+            $message        = 'Now following ' . $author->display_name;
+
+            /*
+            | Dispatch notification to the author being followed.
+            | We find the Follow record just created so the job
+            | has access to both follower and following relationships.
+            */
+            $followRecord = Follow::where('follower_id', $currentUser->id)
+                ->where('following_id', $author->id)
+                ->latest()
+                ->first();
+
+            if ($followRecord) {
+                SendNewFollowerNotificationJob::dispatch($followRecord);
+            }
+        }
+
+        /*
+        |----------------------------------------------------------------------
+        | Get fresh follower count
+        |----------------------------------------------------------------------
+        */
+        $followersCount = $author->fresh()->followers()->count();
+        /*
+        | Clear the follower's activity feed cache after follow/unfollow.
+        | Their feed changes immediately when they follow or unfollow someone.
+        */
+        for ($page = 1; $page <= 5; $page++) {
+            Cache::forget('feed.user.' . auth()->id() . '.page.' . $page);
+            // After follow/unfollow, clear dashboard cache alongside feed cache
+            Cache::forget('reader.dashboard.stats.' . auth()->id());
+        }
+
+        return response()->json([
+            'success'         => true,
+            'following'       => $isNowFollowing,
+            'followers_count' => $followersCount,
+            'message'         => $message,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | following() — Show who the current user is following
+    |--------------------------------------------------------------------------
+    */
+    public function following()
+    {
+        $follows = auth()->user()
+            ->following()
+            ->with([
+                /*
+                | Load the User model of the person being followed.
+                | 'following' here refers to the Follow model's
+                | following() relationship — the author User model.
+                */
+                'following',
+                'following.roles',
+            ])
+            ->withCount([
+                /*
+                | For each followed author, count their published posts.
+                | This gives us a number to show on their card.
+                */
+                'following as following_posts_count' => function ($q) {
+                    $q->whereHas('posts', fn($p) => $p->published());
+                },
+            ])
+            ->latest()
+            ->paginate(16);
+
+        return view('frontend.following', compact('follows'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | followers() — Show who follows the current user
+    |--------------------------------------------------------------------------
+    |
+    | Mirror of following() but from the opposite direction.
+    | Shows a list of users who follow the current user.
+    */
+    public function followers()
+    {
+        $follows = auth()->user()
+            ->followers()
+            ->with([
+                /*
+                | Load the User model of the person who is following.
+                | 'follower' refers to the Follow model's
+                | follower() relationship — the follower User model.
+                */
+                'follower',
+                'follower.roles',
+            ])
+            ->latest()
+            ->paginate(16);
+
+        return view('frontend.followers', compact('follows'));
+    }
+}
+
+=================== app/Http/Controllers/Admin/CommentController.php ===================
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Jobs\SendCommentApprovedNotificationJob;
+use App\Models\ActivityLog;
+use App\Models\Comment;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+
+class CommentController extends Controller
+{
+    /*
+    |--------------------------------------------------------------------------
+    | index() — Admin panel: list all comments with filters
+    |--------------------------------------------------------------------------
+    | Only admin and editor reach this — enforced by route middleware
+    | 'permission:delete comments'. This is a double safety check.
+    */
+    public function index(Request $request)
+    {
+        $this->authorizeManage();
+
+        $query = Comment::with(['post' => fn($q) => $q->withTrashed(), 'user'])->latest();
+
+        if ($request->filled('status')) {
+            if ($request->status === 'pending') {
+                $query->where('is_approved', false);
+            } elseif ($request->status === 'approved') {
+                $query->where('is_approved', true);
+            }
+        }
+
+        // Search by comment content
+        if ($request->filled('search')) {
+            $query->where('content', 'like', '%' . $request->search . '%');
+        }
+
+        $comments = $query->paginate(30)->withQueryString();
+
+        return view('admin.comments.index', compact('comments'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | destroy() — Delete a comment
+    |--------------------------------------------------------------------------
+    | Admin panel delete — only admin and editor reach this route.
+    | They can delete ANY comment regardless of ownership.
+    */
+    public function destroy(Request $request, Comment $comment): JsonResponse
+    {
+        $this->authorizeManage();
+
+        $comment->delete();
+
+        ActivityLog::record(
+            action:      ActivityLog::ACTION_COMMENT_APPROVED,
+            description: 'Approved comment by ' . $comment->user->name . ' on "' . $comment->post->title . '"',
+            model:       $comment,
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Comment deleted.',
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | approve() — Toggle comment approval status
+    |--------------------------------------------------------------------------
+    | Flips is_approved true ↔ false.
+    | Only admin and editor can approve/unapprove.
+    */
+    public function approve(Comment $comment): JsonResponse
+    {
+        $this->authorizeManage();
+
+        /*
+        | Capture previous state before toggling.
+        | We only send the approval email when:
+        |   - The comment JUST became approved (was false, now true)
+        |   - NOT when it was unapproved (was true, now false)
+        */
+        $wasApproved = $comment->is_approved;
+
+        $comment->update([
+            'is_approved' => !$comment->is_approved,
+        ]);
+
+        /*
+        | Only dispatch if approval state changed FROM false TO true.
+        | If admin is unapproving a comment, no email needed.
+        */
+        if (!$wasApproved && $comment->is_approved) {
+            SendCommentApprovedNotificationJob::dispatch($comment->fresh());
+        }
+
+        ActivityLog::record(
+            action:      ActivityLog::ACTION_COMMENT_APPROVED,
+            description: 'Approved comment by ' . $comment->user->name . ' on "' . $comment->post->title . '"',
+            model:       $comment,
+        );
+
+        return response()->json([
+            'success'     => true,
+            'is_approved' => $comment->is_approved,
+            'message'     => $comment->is_approved
+                ? 'Comment approved.'
+                : 'Comment unapproved.',
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | authorizeManage() — Reusable permission check
+    |--------------------------------------------------------------------------
+    | Double safety net on top of route middleware.
+    | Aborts 403 if user does not have 'delete comments'.
+    */
+    private function authorizeManage(): void
+    {
+        if (!auth()->user()->can('delete comments')) {
+            abort(403, 'You do not have permission to manage comments.');
+        }
+    }
+}
+
+=================== app/Http/Controllers/Admin/BulkPostController.php ===================
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
+use App\Models\Post;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class BulkPostController extends Controller
+{
+    /*
+    |--------------------------------------------------------------------------
+    | apply() — Apply a bulk action to selected posts
+    |--------------------------------------------------------------------------
+    |
+    | SECURITY:
+    | We do NOT trust the client to tell us which posts the user can edit.
+    | For each post we re-check the permission server-side.
+    | An author cannot bulk-publish posts by hacking the form.
+    |
+    | FLOW:
+    |   1. Validate: action is valid, at least one post selected
+    |   2. Fetch only posts the current user can actually see
+    |   3. For each post: check permission, apply action
+    |   4. Redirect with count of successfully affected posts
+    */
+    public function apply(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'action'   => ['required', 'string', 'in:publish,draft,trash,delete'],
+            'post_ids' => ['required', 'array', 'min:1'],
+            'post_ids.*' => ['integer', 'exists:posts,id'],
+        ]);
+
+        $action  = $request->input('action');
+        $postIds = $request->input('post_ids');
+        $user    = auth()->user();
+        $count   = 0;
+
+        /*
+        | Fetch selected posts with soft-deleted included (for trash action)
+        */
+        $posts = Post::whereIn('id', $postIds)->get();
+
+        foreach ($posts as $post) {
+
+            /*
+            | Permission check per post.
+            | Mirrors the logic in the posts index blade view.
+            */
+            $canEdit = $user->can('edit all posts') ||
+                ($user->can('edit own posts') && $post->user_id === $user->id);
+
+            $canDelete = $user->can('delete all posts') ||
+                ($user->can('delete own posts') && $post->user_id === $user->id);
+
+            $canPublish = $user->can('publish posts');
+
+            switch ($action) {
+
+                case 'publish':
+                    if (!$canPublish) continue 2; // skip this post
+                    $post->update([
+                        'status'       => 'published',
+                        'published_at' => $post->published_at ?? now(),
+                    ]);
+                    ActivityLog::record(
+                        action:      ActivityLog::ACTION_POST_PUBLISHED,
+                        description: 'Bulk published post "' . $post->title . '"',
+                        model:       $post,
+                    );
+                    $count++;
+                    break;
+
+                case 'draft':
+                    if (!$canEdit) continue 2;
+                    $post->update(['status' => 'draft']);
+                    ActivityLog::record(
+                        action:      ActivityLog::ACTION_POST_UPDATED,
+                        description: 'Bulk set post to draft: "' . $post->title . '"',
+                        model:       $post,
+                    );
+                    $count++;
+                    break;
+
+                case 'trash':
+                    if (!$canDelete) continue 2;
+                    ActivityLog::record(
+                        action:      ActivityLog::ACTION_POST_DELETED,
+                        description: 'Bulk trashed post "' . $post->title . '"',
+                        model:       $post,
+                    );
+                    $post->delete(); // soft delete
+                    $count++;
+                    break;
+
+                case 'delete':
+                    /*
+                    | Permanent delete — admin only.
+                    */
+                    if (!$user->can('delete all posts')) continue 2;
+                    ActivityLog::record(
+                        action:      ActivityLog::ACTION_POST_DELETED,
+                        description: 'Bulk permanently deleted post "' . $post->title . '"',
+                        model:       $post,
+                    );
+                    $post->forceDelete();
+                    $count++;
+                    break;
+            }
+        }
+
+        $actionLabel = match($action) {
+            'publish' => 'published',
+            'draft'   => 'set to draft',
+            'trash'   => 'moved to trash',
+            'delete'  => 'permanently deleted',
+        };
+
+        return redirect()
+            ->route('admin.posts.index')
+            ->with('success', "{$count} " . Str::plural('post', $count) . " {$actionLabel} successfully.");
+    }
+}
+
+=================== app/Observers/PostObserver.php ===================
+<?php
+
+namespace App\Observers;
+
+use App\Models\Follow;
+use App\Models\Post;
+use App\Services\BadgeService;
+use App\Services\CacheService;
+use App\Services\OgImageService;
+use Illuminate\Support\Facades\Cache;
+
+class PostObserver
+{
+    public function __construct(
+        private CacheService $cache
+    ) {}
+
+    public function created(Post $post): void
+    {
+        $this->cache->clearPostCaches($post);
+        $this->clearFeedCache($post);
+        $this->clearFollowerFeedCaches($post);
+
+        Cache::forget('author.analytics.' . $post->user_id);
+
+        if ($post->status === 'published') {
+            app(BadgeService::class)->checkAndAward($post->user);
+        }
+    }
+
+    public function updated(Post $post): void
+    {
+        $this->cache->clearPostCaches($post);
+        $this->clearFeedCache($post);
+        $this->clearFollowerFeedCaches($post);
+
+        /*
+        | Delete the cached OG image so it regenerates with updated content.
+        */
+        app(OgImageService::class)->clear($post);
+
+        Cache::forget('author.analytics.' . $post->user_id);
+        /*
+        | Check badges when a post becomes published.
+        | getOriginal('status') is the value BEFORE the update.
+        */
+        if ($post->wasChanged('status') && $post->status === 'published') {
+            app(BadgeService::class)->checkAndAward($post->user);
+        }
+    }
+
+    public function deleted(Post $post): void
+    {
+        $this->cache->clearPostCaches($post);
+        $this->clearFeedCache($post);
+        $this->clearFollowerFeedCaches($post);
+
+        // Clean up OG image when post is deleted
+        app(OgImageService::class)->clear($post);
+    }
+
+    public function restored(Post $post): void
+    {
+        $this->cache->clearPostCaches($post);
+        $this->clearFeedCache($post);
+        $this->clearFollowerFeedCaches($post);
+    }
+
+    /*
+    | Clear RSS feed cache when post changes.
+    */
+    private function clearFeedCache(Post $post): void
+    {
+        Cache::forget('rss.feed.main.ids');
+
+        if ($post->category_id) {
+            Cache::forget('rss.feed.category.ids.' . $post->category_id);
+        }
+    }
+
+    /*
+    | Clear activity feed cache for every follower of this post's author.
+    |
+    | WHY clear all pages?
+    | We use a pattern-based approach. Since file cache does not support
+    | tag-based flushing, we store a "version" key per user and bump it.
+    | A simpler approach: clear page 1 only (most users land on page 1).
+    | For now we clear pages 1 through 5 — covers 99% of users.
+    */
+    private function clearFollowerFeedCaches(Post $post): void
+    {
+        /*
+        | Only published posts affect the activity feed.
+        */
+        if ($post->status !== 'published') {
+            return;
+        }
+
+        /*
+        | Get all followers of this post's author.
+        */
+        $followerIds = Follow::where('following_id', $post->user_id)
+            ->pluck('follower_id')
+            ->toArray();
+
+        foreach ($followerIds as $followerId) {
+            /*
+            | Clear the first 5 pages of each follower's feed cache.
+            */
+            for ($page = 1; $page <= 5; $page++) {
+                Cache::forget('feed.user.' . $followerId . '.page.' . $page);
+            }
+        }
+    }
+}
+
+=================== app/Jobs/SendNewCommentNotificationJob.php ===================
+<?php
+
+namespace App\Jobs;
+
+use App\Mail\NewCommentMail;
+use App\Models\Comment;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+
+class SendNewCommentNotificationJob extends BaseJob
+{
+    /*
+    | We inject the Comment model.
+    | SerializesModels stores only the ID — re-fetches on execution.
+    | deleteWhenMissingModels = true (from BaseJob) handles deleted comments.
+    */
+    public function __construct(
+        protected Comment $comment
+    ) {
+        $this->onQueue('default');
+    }
+
+    public function handle(): void
+    {
+        // Re-load relationships fresh from DB
+        $this->comment->load(['post.user', 'user']);
+
+        $postAuthor = $this->comment->post?->user;
+
+        // Do not send if post or author no longer exists
+        if (!$postAuthor) {
+            Log::warning('SendNewCommentNotificationJob: post author not found', [
+                'comment_id' => $this->comment->id,
+            ]);
+            return;
+        }
+
+        // Do not notify author if they commented on their own post
+        if ($postAuthor->id === $this->comment->user_id) {
+            return;
+        }
+
+        // Do not send if author has no email
+        if (!$postAuthor->email) {
+            return;
+        }
+
+        Log::info('SendNewCommentNotificationJob: sending', [
+            'comment_id'  => $this->comment->id,
+            'post_author' => $postAuthor->email,
+        ]);
+
+        Mail::to($postAuthor)->send(new NewCommentMail($this->comment));
+
+        Log::info('SendNewCommentNotificationJob: sent', [
+            'comment_id' => $this->comment->id,
+        ]);
+    }
+
+    public function failed(\Throwable $exception): void
+    {
+        Log::error('SendNewCommentNotificationJob: failed', [
+            'comment_id' => $this->comment->id,
+            'error'      => $exception->getMessage(),
+        ]);
+    }
+}
+
+=================== app/Jobs/SendCommentApprovedNotificationJob.php ===================
+<?php
+
+namespace App\Jobs;
+
+use App\Mail\CommentApprovedMail;
+use App\Models\Comment;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+
+class SendCommentApprovedNotificationJob extends BaseJob
+{
+    /*
+    | Inject the Comment model.
+    | SerializesModels re-fetches fresh from DB when job runs.
+    | deleteWhenMissingModels = true handles deleted comments silently.
+    */
+    public function __construct(
+        protected Comment $comment
+    ) {
+        $this->onQueue('default');
+    }
+
+    public function handle(): void
+    {
+        $this->comment->load(['user', 'post']);
+
+        $commenter = $this->comment->user;
+        $post      = $this->comment->post;
+
+        // Guard: commenter or post may have been deleted
+        if (!$commenter || !$post || !$commenter->email) {
+            Log::warning('SendCommentApprovedNotificationJob: missing data', [
+                'comment_id' => $this->comment->id,
+            ]);
+            return;
+        }
+
+        // Guard: comment must still be approved when job runs
+        // (admin may have unapproved it between dispatch and execution)
+        if (!$this->comment->is_approved) {
+            return;
+        }
+
+        Log::info('SendCommentApprovedNotificationJob: sending', [
+            'comment_id'   => $this->comment->id,
+            'commenter_id' => $commenter->id,
+        ]);
+
+        Mail::to($commenter)->send(new CommentApprovedMail($this->comment));
+
+        Log::info('SendCommentApprovedNotificationJob: sent', [
+            'comment_id' => $this->comment->id,
+        ]);
+    }
+
+    public function failed(\Throwable $exception): void
+    {
+        Log::error('SendCommentApprovedNotificationJob: failed', [
+            'comment_id' => $this->comment->id,
+            'error'      => $exception->getMessage(),
+        ]);
+    }
+}
+
+=================== app/Jobs/SendNewFollowerNotificationJob.php ===================
+<?php
+
+namespace App\Jobs;
+
+use App\Mail\NewFollowerMail;
+use App\Models\Follow;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+
+class SendNewFollowerNotificationJob extends BaseJob
+{
+    public function __construct(
+        protected Follow $follow
+    ) {
+        $this->onQueue('default');
+    }
+
+    public function handle(): void
+    {
+        $this->follow->load(['follower', 'following']);
+
+        $author   = $this->follow->following;  // person being followed
+        $follower = $this->follow->follower;   // person who followed
+
+        if (!$author || !$follower || !$author->email) {
+            return;
+        }
+
+        // Do not notify if somehow following themselves
+        if ($author->id === $follower->id) {
+            return;
+        }
+
+        Log::info('SendNewFollowerNotificationJob: sending', [
+            'author_id'   => $author->id,
+            'follower_id' => $follower->id,
+        ]);
+
+        Mail::to($author)->send(new NewFollowerMail($this->follow));
+
+        Log::info('SendNewFollowerNotificationJob: sent', [
+            'author_id' => $author->id,
+        ]);
+    }
+
+    public function failed(\Throwable $exception): void
+    {
+        Log::error('SendNewFollowerNotificationJob: failed', [
+            'follow_id' => $this->follow->id,
+            'error'     => $exception->getMessage(),
+        ]);
+    }
+}
+
+=================== app/Jobs/SendPostPublishedNotificationJob.php ===================
+<?php
+
+namespace App\Jobs;
+
+use App\Mail\PostPublishedMail;
+use App\Models\Post;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+
+class SendPostPublishedNotificationJob extends BaseJob
+{
+    /*
+    | We inject the Post model.
+    | SerializesModels stores only the post ID — re-fetches fresh on execution.
+    | deleteWhenMissingModels = true means if the post is deleted before
+    | the job runs, the job is silently discarded — no error.
+    */
+    public function __construct(
+        protected Post $post
+    ) {
+        $this->onQueue('default');
+    }
+
+    public function handle(): void
+    {
+        // Re-load fresh with the author relationship
+        $this->post->load('user');
+
+        $author = $this->post->user;
+
+        // Guard: author may have been deleted
+        if (!$author || !$author->email) {
+            Log::warning('SendPostPublishedNotificationJob: author not found', [
+                'post_id' => $this->post->id,
+            ]);
+            return;
+        }
+
+        /*
+        | Guard: do not notify if the author published their own post.
+        | This happens when an admin with author role publishes their own post.
+        | In that case they already know it is published — no need to email.
+        | We DO notify when an EDITOR publishes an AUTHOR's post.
+        |
+        | We cannot check who triggered the publish here (we are in a job).
+        | Instead we use a simple rule:
+        |   If post.user_id == the currently logged-in user → skip
+        |   But we are in a background job — no logged-in user here.
+        |   So we always send the email. The author getting a notification
+        |   about their own publish is acceptable and actually useful.
+        */
+        Log::info('SendPostPublishedNotificationJob: sending', [
+            'post_id'   => $this->post->id,
+            'author_id' => $author->id,
+        ]);
+
+        Mail::to($author)->send(new PostPublishedMail($this->post));
+
+        Log::info('SendPostPublishedNotificationJob: sent', [
+            'post_id' => $this->post->id,
+        ]);
+    }
+
+    public function failed(\Throwable $exception): void
+    {
+        Log::error('SendPostPublishedNotificationJob: failed', [
+            'post_id' => $this->post->id,
+            'error'   => $exception->getMessage(),
+        ]);
+    }
+}
+
+=================== SCHEDULED-POST COMMAND ===================
+--- app/Console/Commands/PublishScheduledPosts.php ---
+<?php
+
+namespace App\Console\Commands;
+
+use App\Jobs\SendPostPublishedNotificationJob;
+use App\Models\Post;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+
+class PublishScheduledPosts extends Command
+{
+    /*
+    |--------------------------------------------------------------------------
+    | $signature — the command name you type in terminal
+    |--------------------------------------------------------------------------
+    | This is what you type: php artisan posts:publish-scheduled
+    | The namespace 'posts:' groups it with other post-related commands.
+    */
+    protected $signature = 'posts:publish-scheduled';
+
+    /*
+    |--------------------------------------------------------------------------
+    | $description — shown in php artisan list
+    |--------------------------------------------------------------------------
+    | Describes what this command does when someone runs php artisan list
+    | or php artisan help posts:publish-scheduled
+    */
+    protected $description = 'Publish all scheduled posts whose publish date has passed';
+
+    /*
+    |--------------------------------------------------------------------------
+    | handle() — the main logic that runs when command is executed
+    |--------------------------------------------------------------------------
+    | This method runs every time the command is called — either manually
+    | via terminal or automatically via the Laravel scheduler.
+    |
+    | Steps:
+    |   1. Find all posts where status = 'scheduled' AND published_at <= now
+    |   2. Update their status to 'published'
+    |   3. Log what happened for debugging
+    |   4. Output a summary to the terminal
+    */
+    public function handle(): int
+    {
+        $this->info('Checking for scheduled posts to publish...');
+
+        /*
+        |----------------------------------------------------------------------
+        | Find posts ready to publish
+        |----------------------------------------------------------------------
+        | We need TWO conditions to be true:
+        |   1. status must be 'scheduled' — not draft, not already published
+        |   2. published_at must be in the past or exactly now
+        |      (where() with '<=' means "less than or equal to now")
+        |
+        | We use now() which returns the current timestamp.
+        | If published_at is null we skip it — a post with no publish date
+        | should never be auto-published.
+        */
+        $posts = Post::where('status', 'scheduled')
+            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now())
+            ->get();
+
+        /*
+        |----------------------------------------------------------------------
+        | Early exit if nothing to publish
+        |----------------------------------------------------------------------
+        */
+        if ($posts->isEmpty()) {
+            $this->info('No scheduled posts are ready to publish.');
+
+            /*
+            | Command::SUCCESS is an integer constant (0).
+            | Returning 0 tells the system the command completed successfully.
+            | Returning 1 (Command::FAILURE) signals an error.
+            */
+            return Command::SUCCESS;
+        }
+
+        /*
+        |----------------------------------------------------------------------
+        | Publish each post
+        |----------------------------------------------------------------------
+        | We loop instead of using a bulk update so we can:
+        |   - Log each post individually
+        |   - Fire model events (if you add them later e.g. notifications)
+        |   - Handle errors per post without failing the whole batch
+        */
+        $publishedCount = 0;
+        $failedCount    = 0;
+
+        foreach ($posts as $post) {
+            try {
+                $post->update(['status' => 'published']);
+
+                $publishedCount++;
+
+                /*
+                | $this->line() outputs a plain line to the terminal.
+                | $this->info() outputs green text.
+                | $this->error() outputs red text.
+                | These only appear when you run the command manually.
+                */
+                $this->line("  ✓ Published: \"{$post->title}\" (ID: {$post->id})");
+
+                /*
+                |--------------------------------------------------------------
+                | Log to Laravel's log file
+                |--------------------------------------------------------------
+                | Log::info() writes to storage/logs/laravel.log
+                | This is crucial for scheduled tasks because they run in the
+                | background with no terminal output — the log file is the
+                | only record of what happened.
+                */
+                Log::info('Scheduled post published', [
+                    'post_id'      => $post->id,
+                    'title'        => $post->title,
+                    'published_at' => $post->published_at,
+                    'author_id'    => $post->user_id,
+                ]);
+
+                /*
+                |--------------------------------------------------------------
+                | Task 11: Notify the post author
+                |--------------------------------------------------------------
+                | We reload the post with fresh() to ensure the status field
+                | reflects the just-updated 'published' value.
+                |
+                | Unlike Task 10, we always send the email here regardless
+                | of who created the post. Scheduled publishing happens
+                | automatically with no human actor — the author needs
+                | to know their post went live on its own.
+                |
+                | We use dispatch() so the command stays fast even when
+                | publishing many posts at once. All emails go to the queue
+                | and are processed after the command finishes.
+                |--------------------------------------------------------------
+                */
+                SendPostPublishedNotificationJob::dispatch($post->fresh());
+
+
+            } catch (\Exception $e) {
+                $failedCount++;
+
+                $this->error("  ✗ Failed: \"{$post->title}\" (ID: {$post->id}) — {$e->getMessage()}");
+
+                Log::error('Failed to publish scheduled post', [
+                    'post_id' => $post->id,
+                    'error'   => $e->getMessage(),
+                ]);
+            }
+        }
+
+        /*
+        |----------------------------------------------------------------------
+        | Summary output
+        |----------------------------------------------------------------------
+        */
+        $this->newLine();
+        $this->info("Done. Published: {$publishedCount}. Failed: {$failedCount}.");
+
+        return Command::SUCCESS;
+    }
+}
+
+=================== LISTINGS ===================
+ls: cannot access 'app/Events': No such file or directory
+ls: cannot access 'app/Listeners': No such file or directory
+app/Console/Commands:
+ClearSynthiaCache.php
+CommentsDoctor.php
+DiagnoseNPlus1.php
+DiagnosePageQueries.php
+DiagnoseQueries.php
+DiagnoseSanitization.php
+OptimizeExistingImages.php
+PruneActivityLogs.php
+PublishScheduledPosts.php
+QueueMonitor.php
+RecalculateTrending.php
+SendTestEmail.php
+SendWeeklyDigest.php
+SendWeeklyReport.php
+TwoFactorDiagnose.php
+TwoFactorReset.php
+WarmCache.php
+
+app/Jobs:
+BaseJob.php
+ExportPostsCsvJob.php
+OptimizeAvatarJob.php
+OptimizePostCoverJob.php
+SendAccountStatusChangedJob.php
+SendCommentApprovedNotificationJob.php
+SendNewCommentNotificationJob.php
+SendNewFollowerNotificationJob.php
+SendPostPublishedNotificationJob.php
+SendWeeklyDigestJob.php
+SendWelcomeEmailJob.php
+
+app/Notifications:
+Auth/
+NewReplyNotification.php
+
+app/Observers:
+CategoryObserver.php
+PostObserver.php
+TagObserver.php
+
+=================== ENV (safe keys only) ===================
+APP_ENV=local
+APP_URL=http://synthia.test
+SESSION_DRIVER=FILE
+BROADCAST_CONNECTION=log
+QUEUE_CONNECTION=database
+CACHE_STORE=file
+VITE_APP_NAME="${APP_NAME}"

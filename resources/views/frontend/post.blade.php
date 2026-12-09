@@ -77,7 +77,8 @@
                                         {{ $post->formatted_views }} {{ $post->views === 1 ? 'view' : 'views' }}
                                     </span>
                                     <span>·</span>
-                                    <span>{{ $comments->count() }} {{ Str::plural('comment', $comments->count()) }}</span>
+                                    @php $totalComments = $commentCount ?? $post->comments()->approved()->count(); @endphp
+                                    <span>{{ $totalComments }} {{ Str::plural('comment', $totalComments) }}</span>
                                 </div>
                             </div>
                         </div>
@@ -546,10 +547,144 @@
                     </div>
                 @endif
 
+
+            </div>
+            {{-- End Main Article --}}
+
+            {{-- =============================================
+                 RIGHT SIDEBAR
+                 sticky top-24 keeps it fixed while scrolling.
+                 top-24 = 96px — adjust if your navbar is taller.
+            ============================================= --}}
+            <aside class="space-y-6">
+
+                <div class="lg:sticky lg:top-24 space-y-6 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
+
+                    {{-- ==========================================
+                         TABLE OF CONTENTS
+                         hidden by default — JavaScript shows it
+                         only when the post has 2+ headings.
+                    ========================================== --}}
+                    <div id="toc-wrapper"
+                         class="hidden bg-white dark:bg-gray-900
+                                border border-gray-100 dark:border-gray-800
+                                rounded-2xl overflow-hidden">
+
+                        {{-- TOC Header --}}
+                        <div class="flex items-center justify-between px-4 py-3
+                                    border-b border-gray-100 dark:border-gray-800">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-indigo-500" fill="none"
+                                     stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                          stroke-width="2" d="M4 6h16M4 10h16M4 14h10"/>
+                                </svg>
+                                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
+                                    Contents
+                                </h3>
+                            </div>
+                            <span data-toc-count
+                                  class="text-xs text-gray-400 dark:text-gray-500">
+                            </span>
+                        </div>
+
+                        {{-- TOC List — JavaScript fills this --}}
+                        <div class="px-3 py-3 max-h-[50vh] overflow-y-auto">
+                            <nav data-toc-list aria-label="Table of contents">
+                            </nav>
+                        </div>
+
+                    </div>
+                    {{-- End TOC --}}
+
+                    {{-- ==========================================
+                         AUTHOR CARD
+                    ========================================== --}}
+                    <div class="bg-white dark:bg-gray-900 rounded-2xl border
+                                border-gray-100 dark:border-gray-800 p-5 text-center">
+
+                        <a href="{{ route('author.profile', $post->user->username ?? $post->user->id) }}">
+                            <img src="{{ $post->user->avatar_url }}"
+                                 alt="{{ $post->user->name }}"
+                                 class="w-16 h-16 rounded-full object-cover border-4
+                                        border-indigo-100 dark:border-gray-700 mx-auto mb-3
+                                        hover:opacity-80 transition-opacity">
+                        </a>
+
+                        <a href="{{ route('author.profile', $post->user->username ?? $post->user->id) }}"
+                           class="font-semibold text-gray-900 dark:text-white
+                                  hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                            {{ $post->user->display_name }}
+                        </a>
+
+                        @if($post->user->bio)
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                                {{ $post->user->bio }}
+                            </p>
+                        @endif
+
+                        <div class="mt-3 pt-3 border-t border-gray-50 dark:border-gray-800 space-y-1">
+                            <span class="text-xs text-gray-400 block">
+                                {{ $post->user->posts()->published()->count() }}
+                                {{ Str::plural('article', $post->user->posts()->published()->count()) }} published
+                            </span>
+                            <a href="{{ route('author.profile', $post->user->username ?? $post->user->id) }}"
+                               class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
+                                View all articles →
+                            </a>
+                        </div>
+                    </div>
+
+                    {{-- ==========================================
+                         CATEGORIES & TAGS SIDEBAR
+                    ========================================== --}}
+{{--                    @include('frontend.partials._sidebar')--}}
+
+                    {{-- ==========================================
+                         SHARE
+                    ========================================== --}}
+                    <div class="bg-white dark:bg-gray-900 rounded-2xl border
+                                border-gray-100 dark:border-gray-800 p-5">
+                        <h3 class="font-display font-bold text-gray-900 dark:text-white text-base mb-4">
+                            Share
+                        </h3>
+                        <div class="flex gap-2">
+                            <a href="https://twitter.com/intent/tweet?url={{ urlencode(request()->url()) }}&text={{ urlencode($post->title) }}"
+                               target="_blank"
+                               class="flex-1 py-2 text-xs font-medium text-center rounded-xl
+                                      bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400
+                                      hover:bg-sky-100 transition-colors">
+                                Twitter/X
+                            </a>
+                            <button onclick="navigator.clipboard.writeText('{{ request()->url() }}'); this.textContent='Copied!';"
+                                    class="flex-1 py-2 text-xs font-medium text-center rounded-xl
+                                           bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400
+                                           hover:bg-gray-200 transition-colors">
+                                Copy Link
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+                {{-- End sticky wrapper --}}
+
+            </aside>
+            {{-- End Sidebar --}}
+
+        </div>
+        {{-- End main grid --}}
+
+
+        {{-- COMMENTS: their own grid row, so the sticky sidebar above is never stretched when replies open --}}
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-10 mt-14">
+
+            <div class="lg:col-span-2">
+                {{-- PASTE the <section id="comments"> ... </section> block you cut in step (a) HERE --}}
+
                 {{-- =============================================
-                     COMMENTS SECTION
-                ============================================= --}}
-                <section id="comments" class="pt-2">
+                    COMMENTS SECTION
+               ============================================= --}}
+                <section id="comments" class="pt-2" data-post-id="{{ $post->id }}">
                     <h2 class="font-display text-2xl font-bold text-gray-900 dark:text-white mb-6">
                         Comments
                         <span id="comment-count"
@@ -557,7 +692,7 @@
                                      bg-indigo-50 dark:bg-indigo-950
                                      text-indigo-600 dark:text-indigo-400
                                      text-xs font-medium rounded-full">
-                            {{ $post->comments()->approved()->count() }}
+                           {{ $commentCount ?? $post->comments()->approved()->count() }}
                         </span>
                     </h2>
 
@@ -653,7 +788,7 @@
                         </div>
                     @endauth
 
-                    {{-- Comments list --}}
+                     Comments list
                     <div id="comments-list" class="space-y-5">
                         @forelse($comments as $comment)
                             @include('frontend.partials._comment', compact('comment'))
@@ -666,132 +801,14 @@
                     </div>
 
                 </section>
-
             </div>
-            {{-- End Main Article --}}
 
-            {{-- =============================================
-                 RIGHT SIDEBAR
-                 sticky top-24 keeps it fixed while scrolling.
-                 top-24 = 96px — adjust if your navbar is taller.
-            ============================================= --}}
             <aside class="space-y-6">
-
-                <div class="sticky top-24 space-y-6">
-
-                    {{-- ==========================================
-                         TABLE OF CONTENTS
-                         hidden by default — JavaScript shows it
-                         only when the post has 2+ headings.
-                    ========================================== --}}
-                    <div id="toc-wrapper"
-                         class="hidden bg-white dark:bg-gray-900
-                                border border-gray-100 dark:border-gray-800
-                                rounded-2xl overflow-hidden">
-
-                        {{-- TOC Header --}}
-                        <div class="flex items-center justify-between px-4 py-3
-                                    border-b border-gray-100 dark:border-gray-800">
-                            <div class="flex items-center gap-2">
-                                <svg class="w-4 h-4 text-indigo-500" fill="none"
-                                     stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                          stroke-width="2" d="M4 6h16M4 10h16M4 14h10"/>
-                                </svg>
-                                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-                                    Contents
-                                </h3>
-                            </div>
-                            <span data-toc-count
-                                  class="text-xs text-gray-400 dark:text-gray-500">
-                            </span>
-                        </div>
-
-                        {{-- TOC List — JavaScript fills this --}}
-                        <div class="px-3 py-3 max-h-[50vh] overflow-y-auto">
-                            <nav data-toc-list aria-label="Table of contents">
-                            </nav>
-                        </div>
-
-                    </div>
-                    {{-- End TOC --}}
-
-                    {{-- ==========================================
-                         AUTHOR CARD
-                    ========================================== --}}
-                    <div class="bg-white dark:bg-gray-900 rounded-2xl border
-                                border-gray-100 dark:border-gray-800 p-5 text-center">
-
-                        <a href="{{ route('author.profile', $post->user->username ?? $post->user->id) }}">
-                            <img src="{{ $post->user->avatar_url }}"
-                                 alt="{{ $post->user->name }}"
-                                 class="w-16 h-16 rounded-full object-cover border-4
-                                        border-indigo-100 dark:border-gray-700 mx-auto mb-3
-                                        hover:opacity-80 transition-opacity">
-                        </a>
-
-                        <a href="{{ route('author.profile', $post->user->username ?? $post->user->id) }}"
-                           class="font-semibold text-gray-900 dark:text-white
-                                  hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                            {{ $post->user->display_name }}
-                        </a>
-
-                        @if($post->user->bio)
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
-                                {{ $post->user->bio }}
-                            </p>
-                        @endif
-
-                        <div class="mt-3 pt-3 border-t border-gray-50 dark:border-gray-800 space-y-1">
-                            <span class="text-xs text-gray-400 block">
-                                {{ $post->user->posts()->published()->count() }}
-                                {{ Str::plural('article', $post->user->posts()->published()->count()) }} published
-                            </span>
-                            <a href="{{ route('author.profile', $post->user->username ?? $post->user->id) }}"
-                               class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">
-                                View all articles →
-                            </a>
-                        </div>
-                    </div>
-
-                    {{-- ==========================================
-                         CATEGORIES & TAGS SIDEBAR
-                    ========================================== --}}
-                    @include('frontend.partials._sidebar')
-
-                    {{-- ==========================================
-                         SHARE
-                    ========================================== --}}
-                    <div class="bg-white dark:bg-gray-900 rounded-2xl border
-                                border-gray-100 dark:border-gray-800 p-5">
-                        <h3 class="font-display font-bold text-gray-900 dark:text-white text-base mb-4">
-                            Share
-                        </h3>
-                        <div class="flex gap-2">
-                            <a href="https://twitter.com/intent/tweet?url={{ urlencode(request()->url()) }}&text={{ urlencode($post->title) }}"
-                               target="_blank"
-                               class="flex-1 py-2 text-xs font-medium text-center rounded-xl
-                                      bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400
-                                      hover:bg-sky-100 transition-colors">
-                                Twitter/X
-                            </a>
-                            <button onclick="navigator.clipboard.writeText('{{ request()->url() }}'); this.textContent='Copied!';"
-                                    class="flex-1 py-2 text-xs font-medium text-center rounded-xl
-                                           bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400
-                                           hover:bg-gray-200 transition-colors">
-                                Copy Link
-                            </button>
-                        </div>
-                    </div>
-
-                </div>
-                {{-- End sticky wrapper --}}
-
+                @include('frontend.partials._sidebar')
             </aside>
-            {{-- End Sidebar --}}
 
         </div>
-        {{-- End main grid --}}
+
 
         {{-- Related Posts --}}
         @if($relatedPosts->isNotEmpty())
@@ -800,8 +817,8 @@
                     Related Articles
                 </h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    @foreach($relatedPosts as $post)
-                        @include('frontend.partials._post-card', compact('post'))
+                    @foreach($relatedPosts as $relatedPost)
+                        @include('frontend.partials._post-card', ['post' => $relatedPost])
                     @endforeach
                 </div>
             </div>
@@ -920,6 +937,7 @@
                             commentList.insertAdjacentHTML('afterbegin', data.html);
                             countBadge.textContent = data.count;
                             textarea.value = '';
+                            if (data.pending && window.toast) toast.info(data.message);
                             if (charCount) charCount.textContent = '0';
 
                         } else if (response.status === 422) {
@@ -944,13 +962,13 @@
             if (commentList) {
                 commentList.addEventListener('click', async function (e) {
 
-                    if (!e.target.classList.contains('delete-comment-btn')) return;
+                    // closest(): the button now contains an icon, so e.target may be the icon
+                    const deleteBtn = e.target.closest('.delete-comment-btn');
+                    if (!deleteBtn) return;
                     if (!confirm('Delete this comment?')) return;
 
-                    const commentId = e.target.dataset.commentId;
-                    const commentEl = document.querySelector(
-                        `.comment-item[data-comment-id="${commentId}"]`
-                    );
+                    const commentId = deleteBtn.dataset.commentId;
+                    const commentEl = document.querySelector(`.comment-item[data-comment-id="${commentId}"]`);
 
                     try {
                         const response = await fetch(`/comments/${commentId}`, {
@@ -963,15 +981,24 @@
                             },
                         });
 
-                        const data = await response.json();
+                        const data = await response.json().catch(() => ({}));
 
                         if (response.ok && data.success) {
-                            commentEl.style.transition = 'opacity 0.3s ease';
-                            commentEl.style.opacity    = '0';
+                            toast.success(data.message || 'Comment deleted.');
+
+                            if (commentEl) {
+                                commentEl.style.transition = 'opacity 0.3s ease';
+                                commentEl.style.opacity    = '0';
+                            }
+
                             setTimeout(() => {
-                                commentEl.remove();
-                                const currentCount = parseInt(countBadge.textContent) || 0;
-                                countBadge.textContent = Math.max(0, currentCount - 1);
+                                commentEl?.remove();
+
+                                // The server count includes replies that were deleted with the comment
+                                countBadge.textContent = (typeof data.count === 'number')
+                                    ? data.count
+                                    : Math.max(0, (parseInt(countBadge.textContent) || 0) - 1);
+
                                 if (commentList.querySelectorAll('.comment-item').length === 0) {
                                     commentList.innerHTML =
                                         '<p id="no-comments-msg" class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No comments yet. Be the first to comment!</p>';
@@ -1674,10 +1701,8 @@
             if (!btn || btn.disabled) return;
             if (!confirm('Report this comment as inappropriate?')) return;
 
-            // The Task 2 toast system will define window.synthiaToast. Until then this falls back to alert().
-            const notify = (msg, type) => window.synthiaToast ? window.synthiaToast(msg, type) : alert(msg);
-
             btn.disabled = true;
+
             try {
                 const res = await fetch('/comments/' + btn.dataset.commentId + '/flag', {
                     method: 'POST',
@@ -1690,18 +1715,323 @@
                 const data = await res.json().catch(() => ({}));
 
                 if (res.ok && data.success) {
-                    btn.textContent = '✓ Reported';
-                    btn.classList.remove('opacity-0');
-                    notify(data.message, 'success');
+                    const label = btn.querySelector('[data-label]');
+                    if (label) label.textContent = 'Reported';
+                    toast.success(data.message);
                 } else {
                     btn.disabled = false;
-                    notify(data.message || 'Could not report this comment.', 'error');
+                    toast.error(data.message || 'Could not report this comment.');
                 }
             } catch (err) {
                 btn.disabled = false;
-                notify('Network error. Please try again.', 'error');
+                toast.error('Network error. Please try again.');
             }
         });
     </script>
 
+
+    <style>
+        /* Three-dot menu: fades and scales in from the corner */
+        .comment-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 10rem;
+            padding: .25rem; border-radius: .75rem;
+            box-shadow: 0 14px 34px -12px rgba(17,24,39,.35);
+            opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.97); transform-origin: top right;
+            transition: opacity .15s ease, transform .15s ease, visibility 0s linear .15s; }
+        .comment-menu.is-open { opacity: 1; visibility: visible; transform: none;
+            transition: opacity .15s ease, transform .15s ease; }
+        @media (prefers-reduced-motion: reduce) { .comment-menu { transition-duration: .01ms; } }
+    </style>
+
+    <script>
+        (function () {
+            function closeAll(except) {
+                document.querySelectorAll('.comment-menu.is-open').forEach(function (menu) {
+                    if (menu === except) return;
+                    menu.classList.remove('is-open');
+                    menu.parentElement.querySelector('.comment-menu-btn')?.setAttribute('aria-expanded', 'false');
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                const toggle = e.target.closest('.comment-menu-btn');
+
+                if (toggle) {
+                    const menu     = toggle.parentElement.querySelector('.comment-menu');
+                    const willOpen = !menu.classList.contains('is-open');
+
+                    closeAll(willOpen ? menu : null);
+                    menu.classList.toggle('is-open', willOpen);
+                    toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                    return;
+                }
+
+                // A click outside the menu, or on one of its items, closes it
+                if (!e.target.closest('.comment-menu') || e.target.closest('.comment-menu [role="menuitem"]')) {
+                    closeAll(null);
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') closeAll(null);
+            });
+        })();
+    </script>
+
+
+    {{-- REPLY INTERFACE --}}
+    <script data-reply-ui>
+        (function () {
+            const list = document.getElementById('comments-list');
+            if (!list) return;
+
+            const csrf      = document.querySelector('meta[name="csrf-token"]')?.content;
+            const POST_ID   = Number(document.getElementById('comments').dataset.postId);
+            const STORE_URL = '{{ route('comments.store') }}';
+            const MY_AVATAR = @json(auth()->check() ? auth()->user()->avatar_url : '');
+            const EASE      = 'cubic-bezier(.2,.8,.2,1)';
+
+            const esc     = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const isEmpty = ta => ta.value.trim() === (ta.dataset.prefill || '').trim();
+            const notify  = (msg, type) => window.toast ? window.toast[type](msg) : alert(msg);
+
+            /*
+            | Animations use the Web Animations API, so they need no CSS and work in light AND dark mode.
+            | Height + fade, 260 ms.
+            */
+            function expand(el, done) {
+                const height = el.scrollHeight;
+                el.style.overflow = 'hidden';
+
+                const anim = el.animate(
+                    [{ height: '0px', opacity: 0 }, { height: height + 'px', opacity: 1 }],
+                    { duration: 260, easing: EASE }
+                );
+
+                anim.onfinish = () => { el.style.overflow = ''; if (done) done(); };
+            }
+
+            function collapse(el, done) {
+                const height = el.getBoundingClientRect().height;
+                el.style.overflow = 'hidden';
+
+                const anim = el.animate(
+                    [{ height: height + 'px', opacity: 1 }, { height: '0px', opacity: 0 }],
+                    { duration: 220, easing: EASE, fill: 'forwards' }
+                );
+
+                anim.onfinish = () => { anim.cancel(); el.style.overflow = ''; done(); };
+            }
+
+            const replyButtonOf = slot => slot.parentElement.querySelector(':scope > .group .reply-btn');
+
+            function buildForm(commentId, name, prefill) {
+                const box = document.createElement('div');
+                box.innerHTML = `
+            <div class="pt-3">
+                <form class="reply-form flex gap-3" data-parent-id="${commentId}" data-no-spinner novalidate>
+                    <img src="${esc(MY_AVATAR)}" alt="" class="w-7 h-7 rounded-full object-cover shrink-0 mt-1
+                         border border-gray-200 dark:border-gray-700">
+                    <div class="flex-1 space-y-2">
+                        <textarea name="content" rows="2" maxlength="1000"
+                                  data-prefill="${esc(prefill)}"
+                                  placeholder="Write a reply to ${esc(name)}…"
+                                  class="w-full border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm
+                                         bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300
+                                         placeholder-gray-400 dark:placeholder-gray-600 resize-none
+                                         focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:focus:ring-indigo-700"></textarea>
+                        <p class="reply-error text-red-500 text-xs hidden"></p>
+                        <div class="flex items-center justify-end gap-2">
+                            <button type="button" class="reply-cancel px-3 py-1.5 text-xs font-medium rounded-lg
+                                    text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                                Cancel
+                            </button>
+                            <button type="submit" class="reply-submit px-4 py-1.5 text-xs font-semibold rounded-lg
+                                    bg-indigo-600 hover:bg-indigo-700 text-white transition disabled:opacity-50">
+                                Reply
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>`;
+                return box;
+            }
+
+            function openForm(item, slot, btn) {
+                const name    = btn.dataset.replyTo;
+                const prefill = btn.dataset.isReply === '1' ? '@' + name + ' ' : '';
+
+                slot.getAnimations().forEach(a => a.cancel());
+                slot.replaceChildren(buildForm(item.dataset.commentId, name, prefill));
+                slot.dataset.open = '1';
+                btn.setAttribute('aria-expanded', 'true');
+
+                const ta = slot.querySelector('textarea');
+                ta.value = prefill;
+
+                // preventScroll: focusing must not make the page jump while the box is still growing
+                ta.focus({ preventScroll: true });
+                ta.setSelectionRange(ta.value.length, ta.value.length);
+
+                expand(slot, () => slot.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+            }
+
+            function closeForm(slot, focusButton) {
+                if (slot.dataset.open !== '1') return;
+
+                slot.dataset.open = '0';
+                const btn = replyButtonOf(slot);
+                btn?.setAttribute('aria-expanded', 'false');
+
+                collapse(slot, () => {
+                    // Only clear it if the user did not reopen it while it was closing
+                    if (slot.dataset.open === '0') slot.replaceChildren();
+                });
+
+                if (focusButton && btn) btn.focus({ preventScroll: true });
+            }
+
+            // Reply link: open the form, or close it again if it is still empty
+            list.addEventListener('click', function (e) {
+                const btn = e.target.closest('.reply-btn');
+                if (!btn) return;
+
+                const item = btn.closest('.comment-item');
+                const slot = item.querySelector(':scope > .reply-slot');
+                const ta   = slot.querySelector('textarea');
+
+                if (slot.dataset.open === '1') {
+                    if (ta && isEmpty(ta)) closeForm(slot, false); else if (ta) ta.focus();
+                    return;
+                }
+
+                openForm(item, slot, btn);
+            });
+
+            list.addEventListener('click', function (e) {
+                const cancel = e.target.closest('.reply-cancel');
+                if (cancel) closeForm(cancel.closest('.reply-slot'), true);
+            });
+
+            // Click outside an EMPTY form closes it. A form with text in it stays open, so nothing typed is ever lost.
+            document.addEventListener('mousedown', function (e) {
+                document.querySelectorAll('.reply-slot[data-open="1"]').forEach(function (slot) {
+                    if (slot.contains(e.target)) return;
+
+                    const ownBtn = replyButtonOf(slot);
+                    if (ownBtn && ownBtn.contains(e.target)) return;
+
+                    const ta = slot.querySelector('textarea');
+                    if (ta && isEmpty(ta)) closeForm(slot, false);
+                });
+            });
+
+            document.addEventListener('keydown', function (e) {
+                const slot = e.target.closest ? e.target.closest('.reply-slot') : null;
+                if (!slot) return;
+
+                if (e.key === 'Escape') {
+                    const ta = slot.querySelector('textarea');
+                    if (ta && isEmpty(ta)) closeForm(slot, true);
+                }
+
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    slot.querySelector('form')?.requestSubmit();
+                }
+            });
+
+            // Put the new reply under its comment right away (even when it is pending)
+            function insertReply(data) {
+                const root = list.querySelector('.comment-item[data-comment-id="' + data.parent_id + '"]');
+                if (!root) return false;
+
+                const box = root.querySelector(':scope > .replies');
+                if (!box) return false;
+
+                box.classList.remove('hidden');
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = data.html.trim();
+
+                const node = tmp.firstElementChild;
+                box.appendChild(node);
+                expand(node);
+                node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+                return true;
+            }
+
+            document.addEventListener('submit', async function (e) {
+                const form = e.target.closest('.reply-form');
+                if (!form) return;
+
+                e.preventDefault();
+
+                const ta   = form.querySelector('textarea');
+                const err  = form.querySelector('.reply-error');
+                const btn  = form.querySelector('.reply-submit');
+                const slot = form.closest('.reply-slot');
+                const showError = msg => { err.textContent = msg; err.classList.remove('hidden'); };
+
+                err.classList.add('hidden');
+
+                if (isEmpty(ta)) { showError('Please write something first.'); return; }
+
+                btn.disabled = true;
+                btn.textContent = 'Posting…';
+
+                const body = new FormData();
+                body.append('post_id', POST_ID);
+                body.append('parent_id', form.dataset.parentId);
+                body.append('content', ta.value.trim());
+
+                try {
+                    const res  = await fetch(STORE_URL, {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                        body,
+                    });
+                    const data = await res.json().catch(() => ({}));
+
+                    if (res.ok && data.success) {
+                        const placed = insertReply(data);
+
+                        const badge = document.getElementById('comment-count');
+                        if (badge && typeof data.count === 'number') badge.textContent = data.count;
+
+                        ta.value = ta.dataset.prefill || '';
+                        closeForm(slot, true);
+                        notify(data.message, data.pending ? 'info' : 'success');
+
+                        // Safety net: if the parent is no longer on the page, reload so the reply is shown
+                        if (!placed) setTimeout(() => location.reload(), 900);
+                    } else if (res.status === 422 && data.errors) {
+                        showError(Object.values(data.errors)[0][0]);
+                    } else {
+                        showError(data.message || 'Something went wrong. Please try again.');
+                    }
+                } catch (error) {
+                    showError('Network error. Please check your connection.');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Reply';
+                }
+            });
+
+            // Links from emails (#comment-123): scroll to that comment and flash it
+            if (location.hash.startsWith('#comment-')) {
+                const target = document.querySelector(location.hash);
+                const bubble = target?.querySelector(':scope > .group .rounded-xl');
+
+                if (target && bubble) {
+                    setTimeout(() => {
+                        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        bubble.animate(
+                            [{ boxShadow: '0 0 0 3px rgba(99,102,241,.6)' }, { boxShadow: '0 0 0 3px rgba(99,102,241,0)' }],
+                            { duration: 1800, easing: 'ease-out' }
+                        );
+                    }, 300);
+                }
+            }
+        })();
+    </script>
 @endsection

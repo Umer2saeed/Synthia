@@ -18,6 +18,7 @@ use App\Http\Controllers\Frontend\CommentFlagController;
 use App\Http\Controllers\Frontend\CommentLikeController;
 use App\Http\Controllers\Frontend\FollowController;
 use App\Http\Controllers\Frontend\FrontendProfileController;
+use App\Http\Controllers\Frontend\PostCommentController;
 use App\Http\Controllers\Frontend\ReactionController;
 use App\Http\Controllers\Frontend\TrendingController;
 use App\Http\Middleware\MaintenanceMode;
@@ -58,6 +59,7 @@ Route::middleware([MaintenanceMode::class])->group(function () {
     Route::get('/blog',                     [BlogController::class,         'index'])->name('blog');
     Route::get('/blog/{slug}',              [BlogController::class,         'show'])->name('blog.post');
     Route::get('/category/{slug}',          [CategoryPageController::class, 'show'])->name('blog.category');
+    Route::get('/categories', [CategoryPageController::class, 'index'])->name('categories.index');
     Route::get('/tag/{slug}',               [TagPageController::class,      'show'])->name('blog.tag');
     Route::get('/authors/{username}',  [AuthorController::class,       'show'])->name('author.profile');
     Route::get('/trending', [TrendingController::class, 'index'])->name('trending');
@@ -85,7 +87,7 @@ Route::get('/category/{slug}/feed', [FeedController::class, 'category'])->name('
 Route::middleware(['auth', 'verified'])->group(function () {
 
     // Comments
-    Route::post('/comments', [BlogController::class, 'storeComment'])->name('comments.store');
+    Route::post('/comments', [PostCommentController::class, 'store'])->middleware('throttle:12,1')->name('comments.store');
     Route::delete('/comments/{comment}', [BlogController::class, 'destroyComment'])->name('comments.destroy');
 
     // Claps

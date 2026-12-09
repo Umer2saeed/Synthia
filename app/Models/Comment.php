@@ -14,6 +14,7 @@ class Comment extends Model
         'post_id',
         'content',
         'is_approved',
+        'parent_id'
     ];
 
     protected $casts = [
@@ -89,5 +90,30 @@ class Comment extends Model
     public function isFlaggedByUser(int $userId): bool
     {
         return $this->flags()->where('user_id', $userId)->exists();
+    }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(Comment::class, 'parent_id');
+    }
+
+    public function replies(): HasMany
+    {
+        return $this->hasMany(Comment::class, 'parent_id');
+    }
+
+    /*
+    | What a visitor may see: approved items, plus the viewer's OWN pending ones,
+    | so a reader sees their reply (marked "Pending") right away and after a reload.
+    */
+    public function scopeVisibleTo($query, ?int $userId)
+    {
+        return $query->where(function ($q) use ($userId) {
+            $q->where('is_approved', true);
+
+            if ($userId) {
+                $q->orWhere('user_id', $userId);
+            }
+        });
     }
 }

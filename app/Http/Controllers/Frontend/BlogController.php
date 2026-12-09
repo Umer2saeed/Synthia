@@ -189,19 +189,12 @@ class BlogController extends Controller
         |----------------------------------------------------------------------
         | with('user') is already there — confirming it is correct.
         */
-        $comments = $post->comments()
-            ->approved()
-            ->with(['user'])
-            ->withCount('likes')
-            ->latest()
-            ->get();
+        $thread = app(\App\Services\CommentThreadService::class)->forPost($post, auth()->id());
 
-        $likedCommentIds = auth()->check()
-            ? \App\Models\CommentLike::where('user_id', auth()->id())
-                ->whereIn('comment_id', $comments->pluck('id'))
-                ->pluck('comment_id')
-                ->toArray()
-            : [];
+        $comments          = $thread['comments'];
+        $commentCount      = $thread['commentCount'];
+        $likedCommentIds   = $thread['likedCommentIds'];
+        $flaggedCommentIds = $thread['flaggedCommentIds'];
 
         /*
         |----------------------------------------------------------------------
@@ -294,7 +287,7 @@ class BlogController extends Controller
             'reactionCounts', 'userReaction', 'likedCommentIds',
             'postSeries', 'seriesAllPosts', 'seriesPrev', 'seriesNext',
             'schemaBlogPost', 'schemaBreadcrumb',
-            'commentsOpen',
+            'commentsOpen', 'commentCount', 'flaggedCommentIds',
         ));
     }
 
@@ -366,48 +359,6 @@ class BlogController extends Controller
     }
 
 
-    /*
-    | storeComment() and destroyComment() unchanged — no SEO needed
-    */
-    public function storeComment(StoreCommentRequest $request): JsonResponse
-    {
-        if (! app(\App\Services\SettingsService::class)->bool('comments_open', true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Comments are currently closed.',
-            ], 403);
-        }
-
-        $post    = Post::published()->findOrFail($request->validated()['post_id']);
-        $content = $request->validated()['content'];
-
-        $isApproved = $this->resolveApproval($content);
-
-        $comment = Comment::create([
-            'user_id'     => auth()->id(),
-            'post_id'     => $post->id,
-            'content'     => $content,
-            'is_approved' => $isApproved,
-        ]);
-
-        $comment->load('user');
-
-        // Only notify the author about comments that are actually visible.
-        if ($isApproved) {
-            SendNewCommentNotificationJob::dispatch($comment);
-        }
-
-        Cache::forget('author.analytics.' . $post->user_id);
-
-        return response()->json([
-            'success' => true,
-            'html'    => view('frontend.partials._comment', compact('comment'))->render(),
-            'count'   => $post->comments()->approved()->count(),
-            'pending' => ! $isApproved,
-            'message' => $isApproved ? 'Comment posted.' : 'Your comment is awaiting moderation.',
-        ]);
-    }
-
     public function destroyComment(Request $request, Comment $comment): JsonResponse
     {
         $user = auth()->user();
@@ -435,19 +386,4 @@ class BlogController extends Controller
         ]);
     }
 
-    private function resolveApproval(string $content): bool
-    {
-        // Spam always waits for review.
-        if (app(SpamFilterService::class)->isSpam($content)) {
-            return false;
-        }
-
-        // Admins and editors are trusted.
-        if (auth()->user()->hasAnyRole(['admin', 'editor'])) {
-            return true;
-        }
-
-        // Everyone else follows "Auto-approve comments" in /admin/settings.
-        return app(\App\Services\SettingsService::class)->bool('comments_auto_approve', false);
-    }
 }
