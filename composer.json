@@ -14,6 +14,7 @@
         "laravel/socialite": "^5.28",
         "laravel/tinker": "^3.0",
         "mews/purifier": "^3.4",
+        "phpoffice/phpspreadsheet": "^5.13",
         "pragmarx/google2fa-laravel": "^3.0",
         "spatie/laravel-permission": "^7.2"
     },

@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Comment;
 use App\Models\CommentFlag;
+use App\Services\CommentPublisher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class ModerationController extends Controller
 {
+    public function __construct(private CommentPublisher $publisher) {}
+
     public function index()
     {
         $pendingComments = Comment::where('is_approved', false)
@@ -35,15 +38,20 @@ class ModerationController extends Controller
 
     public function approve(Comment $comment): RedirectResponse
     {
-        $comment->update(['is_approved' => true]);
+        $wasPending = ! $comment->is_approved;
 
-        // The moderator has reviewed it, so old reports no longer apply.
+        $comment->update(['is_approved' => true]);
         $comment->flags()->delete();
+
+        // Notify only when it really just became public
+        if ($wasPending) {
+            $this->publisher->published($comment);
+        }
 
         return back()->with('success', 'Comment approved.');
     }
 
-    // A true/false column has no "rejected" state, so rejecting removes the comment.
+    // A true/false column has no "rejected" state, so rejecting removes the comment (and its replies).
     public function reject(Comment $comment): RedirectResponse
     {
         $comment->delete();
@@ -67,11 +75,14 @@ class ModerationController extends Controller
         ]);
 
         if ($request->action === 'approve') {
+            $pending = Comment::whereIn('id', $request->ids)->where('is_approved', false)->get();
+
             CommentFlag::whereIn('comment_id', $request->ids)->delete();
+            Comment::whereIn('id', $pending->pluck('id'))->update(['is_approved' => true]);
 
-            $count = Comment::whereIn('id', $request->ids)->update(['is_approved' => true]);
+            $pending->each(fn (Comment $c) => $this->publisher->published($c));
 
-            return back()->with('success', "{$count} comment(s) approved.");
+            return back()->with('success', $pending->count() . ' comment(s) approved.');
         }
 
         $count = Comment::whereIn('id', $request->ids)->delete();

@@ -17,7 +17,7 @@
 
 @props([
     'title'       => config('app.name') . ' — A Modern Blog',
-    'description' => 'Explore stories, insights, and tutorials on Synthia.',
+    'description' => config('app.tagline') ?: 'Explore stories, insights, and tutorials on ' . config('app.name') . '.',
     'image'       => asset('images/og-default.jpg'),
     'url'         => request()->url(),
     'type'        => 'website', // 'website' for pages, 'article' for posts

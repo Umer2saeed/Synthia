@@ -21,6 +21,8 @@ class UpdateCategoryRequest extends FormRequest
             'name'        => ['required', 'string', 'max:255'],
             'slug'        => ['nullable', 'string', 'max:255', Rule::unique('categories', 'slug')->ignore($category->id)],
             'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096', 'dimensions:min_width=600,min_height=300,max_width=6000,max_height=6000'],
+            'remove_image' => ['nullable', 'boolean'],
         ];
     }
 

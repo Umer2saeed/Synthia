@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 class Category extends Model
 {
-    protected $fillable = ['name', 'slug', 'description'];
+    protected $fillable = ['name', 'slug', 'description', 'image'];
 
     // Auto-generate slug from name if not provided
     protected static function booted(): void
@@ -25,7 +25,12 @@ class Category extends Model
         });
     }
 
-    // Relationship: Category has many Posts (wire this up once Post model is ready)
+    // Public URL of the image, or null when the category has none
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->image ? asset('storage/' . $this->image) : null;
+    }
+
     public function posts()
     {
         return $this->hasMany(Post::class);

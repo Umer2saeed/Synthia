@@ -140,7 +140,7 @@ class BlogController extends Controller
 
         $seo = $this->buildSeo(
             title:       $seoTitle,
-            description: 'Browse all articles on Synthia.',
+            description: config('app.tagline') ?: 'Browse all articles on ' . config('app.name') . '.',
             type:        'website',
         );
 
@@ -183,6 +183,7 @@ class BlogController extends Controller
         $userClaps  = (int) ($clapData->user_claps ?? 0);
         $maxClaps   = \App\Models\Clap::MAX_CLAPS_PER_USER;
 
+<<<<<<< HEAD
 
         $viewerId = auth()->id();
 
@@ -214,6 +215,20 @@ class BlogController extends Controller
             ? \App\Models\CommentFlag::where('user_id', $viewerId)
                 ->whereIn('comment_id', $threadIds)->pluck('comment_id')->toArray()
             : [];
+=======
+        /*
+        |----------------------------------------------------------------------
+        | Load comments with user in one query
+        |----------------------------------------------------------------------
+        | with('user') is already there — confirming it is correct.
+        */
+        $thread = app(\App\Services\CommentThreadService::class)->forPost($post, auth()->id());
+
+        $comments          = $thread['comments'];
+        $commentCount      = $thread['commentCount'];
+        $likedCommentIds   = $thread['likedCommentIds'];
+        $flaggedCommentIds = $thread['flaggedCommentIds'];
+>>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
 
         /*
         |----------------------------------------------------------------------
@@ -306,7 +321,11 @@ class BlogController extends Controller
             'reactionCounts', 'userReaction', 'likedCommentIds',
             'postSeries', 'seriesAllPosts', 'seriesPrev', 'seriesNext',
             'schemaBlogPost', 'schemaBreadcrumb',
+<<<<<<< HEAD
             'commentsOpen', 'commentCount', 'flaggedCommentIds'
+=======
+            'commentsOpen', 'commentCount', 'flaggedCommentIds',
+>>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
         ));
     }
 
@@ -378,6 +397,7 @@ class BlogController extends Controller
     }
 
 
+<<<<<<< HEAD
     /*
     | storeComment() and destroyComment() unchanged — no SEO needed
     */
@@ -445,6 +465,8 @@ class BlogController extends Controller
         ]);
     }
 
+=======
+>>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
     public function destroyComment(Request $request, Comment $comment): JsonResponse
     {
         $user = auth()->user();
@@ -472,19 +494,4 @@ class BlogController extends Controller
         ]);
     }
 
-    private function resolveApproval(string $content): bool
-    {
-        // Spam always waits for review.
-        if (app(SpamFilterService::class)->isSpam($content)) {
-            return false;
-        }
-
-        // Admins and editors are trusted.
-        if (auth()->user()->hasAnyRole(['admin', 'editor'])) {
-            return true;
-        }
-
-        // Everyone else follows "Auto-approve comments" in /admin/settings.
-        return app(\App\Services\SettingsService::class)->bool('comments_auto_approve', false);
-    }
 }
