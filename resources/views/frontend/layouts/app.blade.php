@@ -11,12 +11,12 @@
     | If no $seo is passed, sensible defaults are used automatically.
     --}}
     <x-seo-meta
-        :title="$seo['title']           ?? config('app.name')"
-        :description="$seo['description'] ?? 'Explore stories, insights, and tutorials on Synthia.'"
-        :image="$seo['image']           ?? asset('images/og-default.jpg')"
-        :url="$seo['url']               ?? request()->url()"
-        :type="$seo['type']             ?? 'website'"
-        :author="$seo['author']         ?? null"
+        :title="$seo['title']             ?? config('app.name')"
+        :description="$seo['description'] ?? (config('app.tagline') ?: 'Explore stories, insights, and tutorials on ' . config('app.name') . '.')"
+        :image="$seo['image']             ?? asset('images/og-default.jpg')"
+        :url="$seo['url']                 ?? request()->url()"
+        :type="$seo['type']               ?? 'website'"
+        :author="$seo['author']           ?? null"
         :published-at="$seo['publishedAt'] ?? null"
     />
 

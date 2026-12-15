@@ -140,7 +140,7 @@ class BlogController extends Controller
 
         $seo = $this->buildSeo(
             title:       $seoTitle,
-            description: 'Browse all articles on Synthia.',
+            description: config('app.tagline') ?: 'Browse all articles on ' . config('app.name') . '.',
             type:        'website',
         );
 

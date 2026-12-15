@@ -34,7 +34,7 @@ class HomeController extends Controller
         */
         $seo = $this->buildSeo(
             title:       config('app.name') . ' — Ideas Worth Reading',
-            description: config('app.tagline') ?: 'Read, write, and explore ideas.',
+            description: config('app.tagline') ?: 'Read, write, and explore ideas.' . config('app.name') . '.',
             type:        'website',
         );
 
