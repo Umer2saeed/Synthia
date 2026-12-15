@@ -15,11 +15,6 @@ class Comment extends Model
         'prent_id',
         'content',
         'is_approved',
-<<<<<<< HEAD
-
-=======
-        'parent_id'
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
     ];
 
     protected $casts = [
@@ -97,10 +92,6 @@ class Comment extends Model
         return $this->flags()->where('user_id', $userId)->exists();
     }
 
-<<<<<<< HEAD
-
-=======
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
     public function parent(): BelongsTo
     {
         return $this->belongsTo(Comment::class, 'parent_id');
@@ -111,15 +102,6 @@ class Comment extends Model
         return $this->hasMany(Comment::class, 'parent_id');
     }
 
-    /*
-<<<<<<< HEAD
-    | What a visitor may see: approved comments, plus the viewer's OWN pending ones, so a
-    | reader who just posted sees their comment (marked "Pending") after a page reload.
-=======
-    | What a visitor may see: approved items, plus the viewer's OWN pending ones,
-    | so a reader sees their reply (marked "Pending") right away and after a reload.
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
-    */
     public function scopeVisibleTo($query, ?int $userId)
     {
         return $query->where(function ($q) use ($userId) {

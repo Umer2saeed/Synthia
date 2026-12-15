@@ -77,58 +77,56 @@
                                         {{ $post->formatted_views }} {{ $post->views === 1 ? 'view' : 'views' }}
                                     </span>
                                     <span>·</span>
-<<<<<<< HEAD
-                                    <span>{{ $commentCount }} {{ Str::plural('comment', $commentCount) }}</span>
-=======
+
                                     @php $totalComments = $commentCount ?? $post->comments()->approved()->count(); @endphp
                                     <span>{{ $totalComments }} {{ Str::plural('comment', $totalComments) }}</span>
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
                                 </div>
                             </div>
                         </div>
 
                         {{-- Bookmark Button (right side) --}}
                         <div class="flex items-center gap-2">
-                        @auth
-                            <button
-                                id="bookmark-btn"
-                                data-post-id="{{ $post->id }}"
-                                data-bookmarked="{{ $isBookmarked ? 'true' : 'false' }}"
-                                class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm
+                            @auth
+                                <button
+                                    id="bookmark-btn"
+                                    data-post-id="{{ $post->id }}"
+                                    data-bookmarked="{{ $isBookmarked ? 'true' : 'false' }}"
+                                    class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm
                                        font-medium border transition-all duration-200
                                        {{ $isBookmarked
                                            ? 'bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700'
                                            : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-indigo-300 dark:hover:border-indigo-700 hover:text-indigo-600 dark:hover:text-indigo-400' }}">
-                                <svg class="w-4 h-4" fill="{{ $isBookmarked ? 'currentColor' : 'none' }}"
-                                     stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                          d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
-                                </svg>
-                                <span id="bookmark-label">
+                                    <svg class="w-4 h-4" fill="{{ $isBookmarked ? 'currentColor' : 'none' }}"
+                                         stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                              d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+                                    </svg>
+                                    <span id="bookmark-label">
                                     {{ $isBookmarked ? 'Saved' : 'Save' }}
                                 </span>
-                            </button>
-                        @else
-                            <a href="{{ route('login') }}"
-                               class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm
+                                </button>
+                            @else
+                                <a href="{{ route('login') }}"
+                                   class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm
                                       font-medium border border-gray-200 dark:border-gray-700
                                       text-gray-600 dark:text-gray-400
                                       hover:border-indigo-300 hover:text-indigo-600 transition-all">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                          d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
-                                </svg>
-                                Save
-                            </a>
-                        @endauth
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                              d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/>
+                                    </svg>
+                                    Save
+                                </a>
+                            @endauth
 
-                        {{-- Reading List Dropdown --}}
-                        @auth
-                            <div class="relative" id="reading-list-dropdown-wrapper">
+                            {{-- Reading List Dropdown --}}
+                            @auth
+                                <div class="relative" id="reading-list-dropdown-wrapper">
 
-                                <button type="button"
-                                        id="reading-list-btn"
-                                        class="flex items-center gap-1.5 px-3 py-2
+                                    <button type="button"
+                                            id="reading-list-btn"
+                                            class="flex items-center gap-1.5 px-3 py-2
                                                text-sm font-medium rounded-xl border
                                                border-gray-200 dark:border-gray-700
                                                bg-white dark:bg-gray-800
@@ -136,44 +134,44 @@
                                                hover:border-indigo-300 dark:hover:border-indigo-700
                                                hover:text-indigo-600 dark:hover:text-indigo-400
                                                transition-all">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                              d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-                                    </svg>
-                                    Save to List
-                                </button>
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                  d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                                        </svg>
+                                        Save to List
+                                    </button>
 
-                                {{-- Dropdown panel --}}
-                                <div id="reading-list-panel"
-                                     class="hidden absolute right-0 top-full mt-2 w-72
+                                    {{-- Dropdown panel --}}
+                                    <div id="reading-list-panel"
+                                         class="hidden absolute right-0 top-full mt-2 w-72
                                             bg-white dark:bg-gray-800
                                             border border-gray-200 dark:border-gray-700
                                             rounded-2xl shadow-lg z-20 overflow-hidden">
 
-                                    <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-                                        <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                                            Save to reading list
-                                        </p>
-                                    </div>
+                                        <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+                                            <p class="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                                Save to reading list
+                                            </p>
+                                        </div>
 
-                                    {{-- Lists will be injected here by JS --}}
-                                    <div id="reading-list-items"
-                                         class="max-h-48 overflow-y-auto py-2">
-                                        <p class="px-4 py-2 text-xs text-gray-400 dark:text-gray-500">
-                                            Loading...
-                                        </p>
-                                    </div>
+                                        {{-- Lists will be injected here by JS --}}
+                                        <div id="reading-list-items"
+                                             class="max-h-48 overflow-y-auto py-2">
+                                            <p class="px-4 py-2 text-xs text-gray-400 dark:text-gray-500">
+                                                Loading...
+                                            </p>
+                                        </div>
 
-                                    <div class="px-4 py-3 border-t border-gray-100 dark:border-gray-700">
-                                        <a href="{{ route('reading-lists.index') }}"
-                                           class="text-xs text-indigo-500 dark:text-indigo-400 hover:underline">
-                                            Manage lists →
-                                        </a>
-                                    </div>
+                                        <div class="px-4 py-3 border-t border-gray-100 dark:border-gray-700">
+                                            <a href="{{ route('reading-lists.index') }}"
+                                               class="text-xs text-indigo-500 dark:text-indigo-400 hover:underline">
+                                                Manage lists →
+                                            </a>
+                                        </div>
 
+                                    </div>
                                 </div>
-                            </div>
-                        @endauth
+                            @endauth
 
                         </div>
 
@@ -642,7 +640,7 @@
                     {{-- ==========================================
                          CATEGORIES & TAGS SIDEBAR
                     ========================================== --}}
-{{--                    @include('frontend.partials._sidebar')--}}
+                    {{--                    @include('frontend.partials._sidebar')--}}
 
                     {{-- ==========================================
                          SHARE
@@ -696,11 +694,10 @@
                                      bg-indigo-50 dark:bg-indigo-950
                                      text-indigo-600 dark:text-indigo-400
                                      text-xs font-medium rounded-full">
-<<<<<<< HEAD
+
                             {{ $commentCount }}
-=======
-                           {{ $commentCount ?? $post->comments()->approved()->count() }}
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
+
                         </span>
                     </h2>
 
@@ -796,7 +793,7 @@
                         </div>
                     @endauth
 
-                     Comments list
+                    {{-- Comments list --}}
                     <div id="comments-list" class="space-y-5">
                         @forelse($comments as $comment)
                             @include('frontend.partials._comment', compact('comment'))
@@ -1000,11 +997,7 @@
                             }
 
                             setTimeout(() => {
-<<<<<<< HEAD
-                                commentEl.remove();
-                                const currentCount = parseInt(countBadge.textContent) || 0;
-                                countBadge.textContent = (typeof data.count === 'number') ? data.count : Math.max(0, currentCount - 1);
-=======
+
                                 commentEl?.remove();
 
                                 // The server count includes replies that were deleted with the comment
@@ -1012,7 +1005,7 @@
                                     ? data.count
                                     : Math.max(0, (parseInt(countBadge.textContent) || 0) - 1);
 
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
                                 if (commentList.querySelectorAll('.comment-item').length === 0) {
                                     commentList.innerHTML =
                                         '<p id="no-comments-msg" class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No comments yet. Be the first to comment!</p>';
@@ -1744,27 +1737,10 @@
     </script>
 
 
-<<<<<<< HEAD
-
-
-
     <style>
-        /* The reply form opens with a smooth height + fade, and closes the same way */
-        .reply-slot { display: grid; grid-template-rows: 0fr; opacity: 0;
-            transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
-        .reply-slot.is-open { grid-template-rows: 1fr; opacity: 1; }
-        .reply-slot-inner { overflow: hidden; min-height: 0; }
-
+        /* Hide the replies box while it has no replies */
         .replies:not(:has(> .comment-item)) { display: none; }
 
-        .reply-enter { animation: reply-in .32s cubic-bezier(.2,.8,.2,1); }
-        @keyframes reply-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-
-        @media (prefers-reduced-motion: reduce) {
-            .reply-slot, .reply-enter { transition-duration: .01ms; animation-duration: .01ms; }
-        }
-=======
-    <style>
         /* Three-dot menu: fades and scales in from the corner */
         .comment-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 10rem;
             padding: .25rem; border-radius: .75rem;
@@ -1774,13 +1750,13 @@
         .comment-menu.is-open { opacity: 1; visibility: visible; transform: none;
             transition: opacity .15s ease, transform .15s ease; }
         @media (prefers-reduced-motion: reduce) { .comment-menu { transition-duration: .01ms; } }
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
     </style>
 
     <script>
         (function () {
-<<<<<<< HEAD
-=======
+
+
             function closeAll(except) {
                 document.querySelectorAll('.comment-menu.is-open').forEach(function (menu) {
                     if (menu === except) return;
@@ -1818,31 +1794,23 @@
     {{-- REPLY INTERFACE --}}
     <script data-reply-ui>
         (function () {
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
             const list = document.getElementById('comments-list');
             if (!list) return;
 
             const csrf      = document.querySelector('meta[name="csrf-token"]')?.content;
-<<<<<<< HEAD
-            const POST_ID   = {{ $post->id }};
-            const STORE_URL = '{{ route('comments.store') }}';
-            const MY_AVATAR = @json(auth()->check() ? auth()->user()->avatar_url : '');
-=======
+
             const POST_ID   = Number(document.getElementById('comments').dataset.postId);
             const STORE_URL = '{{ route('comments.store') }}';
             const MY_AVATAR = @json(auth()->check() ? auth()->user()->avatar_url : '');
             const EASE      = 'cubic-bezier(.2,.8,.2,1)';
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
 
             const esc     = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             const isEmpty = ta => ta.value.trim() === (ta.dataset.prefill || '').trim();
             const notify  = (msg, type) => window.toast ? window.toast[type](msg) : alert(msg);
 
-<<<<<<< HEAD
-            function buildForm(commentId, name, prefill) {
-                const box = document.createElement('div');
-                box.className = 'reply-slot-inner';
-=======
+
             /*
             | Animations use the Web Animations API, so they need no CSS and work in light AND dark mode.
             | Height + fade, 260 ms.
@@ -1875,7 +1843,7 @@
 
             function buildForm(commentId, name, prefill) {
                 const box = document.createElement('div');
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
                 box.innerHTML = `
             <div class="pt-3">
                 <form class="reply-form flex gap-3" data-parent-id="${commentId}" data-no-spinner novalidate>
@@ -1910,31 +1878,14 @@
                 const name    = btn.dataset.replyTo;
                 const prefill = btn.dataset.isReply === '1' ? '@' + name + ' ' : '';
 
-<<<<<<< HEAD
-                slot.replaceChildren(buildForm(item.dataset.commentId, name, prefill));
-=======
                 slot.getAnimations().forEach(a => a.cancel());
                 slot.replaceChildren(buildForm(item.dataset.commentId, name, prefill));
                 slot.dataset.open = '1';
                 btn.setAttribute('aria-expanded', 'true');
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
 
                 const ta = slot.querySelector('textarea');
                 ta.value = prefill;
 
-<<<<<<< HEAD
-                requestAnimationFrame(() => requestAnimationFrame(() => {
-                    slot.classList.add('is-open');
-                    ta.focus();
-                    ta.setSelectionRange(ta.value.length, ta.value.length);
-                }));
-            }
-
-            function closeForm(slot) {
-                if (!slot.classList.contains('is-open')) return;
-                slot.classList.remove('is-open');
-                setTimeout(() => { if (!slot.classList.contains('is-open')) slot.replaceChildren(); }, 320);
-=======
                 // preventScroll: focusing must not make the page jump while the box is still growing
                 ta.focus({ preventScroll: true });
                 ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -1955,7 +1906,6 @@
                 });
 
                 if (focusButton && btn) btn.focus({ preventScroll: true });
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
             }
 
             // Reply link: open the form, or close it again if it is still empty
@@ -1967,13 +1917,8 @@
                 const slot = item.querySelector(':scope > .reply-slot');
                 const ta   = slot.querySelector('textarea');
 
-<<<<<<< HEAD
-                if (slot.classList.contains('is-open')) {
-                    if (ta && isEmpty(ta)) closeForm(slot); else if (ta) ta.focus();
-=======
                 if (slot.dataset.open === '1') {
                     if (ta && isEmpty(ta)) closeForm(slot, false); else if (ta) ta.focus();
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
                     return;
                 }
 
@@ -1982,21 +1927,7 @@
 
             list.addEventListener('click', function (e) {
                 const cancel = e.target.closest('.reply-cancel');
-<<<<<<< HEAD
-                if (cancel) closeForm(cancel.closest('.reply-slot'));
-            });
 
-            // Click outside an EMPTY form closes it. A form with text in it stays open.
-            document.addEventListener('mousedown', function (e) {
-                document.querySelectorAll('.reply-slot.is-open').forEach(function (slot) {
-                    if (slot.contains(e.target)) return;
-
-                    const ownBtn = slot.parentElement.querySelector(':scope > .group .reply-btn');
-                    if (ownBtn && ownBtn.contains(e.target)) return;
-
-                    const ta = slot.querySelector('textarea');
-                    if (ta && isEmpty(ta)) closeForm(slot);
-=======
                 if (cancel) closeForm(cancel.closest('.reply-slot'), true);
             });
 
@@ -2010,7 +1941,6 @@
 
                     const ta = slot.querySelector('textarea');
                     if (ta && isEmpty(ta)) closeForm(slot, false);
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
                 });
             });
 
@@ -2020,11 +1950,8 @@
 
                 if (e.key === 'Escape') {
                     const ta = slot.querySelector('textarea');
-<<<<<<< HEAD
-                    if (ta && isEmpty(ta)) closeForm(slot);
-=======
+
                     if (ta && isEmpty(ta)) closeForm(slot, true);
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
                 }
 
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -2032,11 +1959,6 @@
                 }
             });
 
-<<<<<<< HEAD
-            function insertReply(data) {
-                const box = list.querySelector('.replies[data-replies-for="' + data.parent_id + '"]');
-                if (!box) return;
-=======
             // Put the new reply under its comment right away (even when it is pending)
             function insertReply(data) {
                 const root = list.querySelector('.comment-item[data-comment-id="' + data.parent_id + '"]');
@@ -2046,23 +1968,17 @@
                 if (!box) return false;
 
                 box.classList.remove('hidden');
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
 
                 const tmp = document.createElement('div');
                 tmp.innerHTML = data.html.trim();
 
                 const node = tmp.firstElementChild;
-<<<<<<< HEAD
-                node.classList.add('reply-enter');
-                box.appendChild(node);
-                node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-=======
+
                 box.appendChild(node);
                 expand(node);
                 node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
                 return true;
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
             }
 
             document.addEventListener('submit', async function (e) {
@@ -2071,17 +1987,11 @@
 
                 e.preventDefault();
 
-<<<<<<< HEAD
-                const ta    = form.querySelector('textarea');
-                const err   = form.querySelector('.reply-error');
-                const btn   = form.querySelector('.reply-submit');
-                const slot  = form.closest('.reply-slot');
-=======
                 const ta   = form.querySelector('textarea');
                 const err  = form.querySelector('.reply-error');
                 const btn  = form.querySelector('.reply-submit');
                 const slot = form.closest('.reply-slot');
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
                 const showError = msg => { err.textContent = msg; err.classList.remove('hidden'); };
 
                 err.classList.add('hidden');
@@ -2105,26 +2015,20 @@
                     const data = await res.json().catch(() => ({}));
 
                     if (res.ok && data.success) {
-<<<<<<< HEAD
-                        insertReply(data);
-=======
+
                         const placed = insertReply(data);
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
 
                         const badge = document.getElementById('comment-count');
                         if (badge && typeof data.count === 'number') badge.textContent = data.count;
 
                         ta.value = ta.dataset.prefill || '';
-<<<<<<< HEAD
-                        closeForm(slot);
-                        notify(data.message, data.pending ? 'info' : 'success');
-=======
+
                         closeForm(slot, true);
                         notify(data.message, data.pending ? 'info' : 'success');
 
                         // Safety net: if the parent is no longer on the page, reload so the reply is shown
                         if (!placed) setTimeout(() => location.reload(), 900);
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
                     } else if (res.status === 422 && data.errors) {
                         showError(Object.values(data.errors)[0][0]);
                     } else {
@@ -2137,11 +2041,6 @@
                     btn.textContent = 'Reply';
                 }
             });
-<<<<<<< HEAD
-        })();
-    </script>
-
-=======
 
             // Links from emails (#comment-123): scroll to that comment and flash it
             if (location.hash.startsWith('#comment-')) {
@@ -2160,5 +2059,5 @@
             }
         })();
     </script>
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
 @endsection

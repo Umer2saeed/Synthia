@@ -183,8 +183,6 @@ class BlogController extends Controller
         $userClaps  = (int) ($clapData->user_claps ?? 0);
         $maxClaps   = \App\Models\Clap::MAX_CLAPS_PER_USER;
 
-<<<<<<< HEAD
-
         $viewerId = auth()->id();
 
         // Top-level comments, each with its replies. Pending items are visible only to their own author.
@@ -215,7 +213,7 @@ class BlogController extends Controller
             ? \App\Models\CommentFlag::where('user_id', $viewerId)
                 ->whereIn('comment_id', $threadIds)->pluck('comment_id')->toArray()
             : [];
-=======
+
         /*
         |----------------------------------------------------------------------
         | Load comments with user in one query
@@ -228,7 +226,6 @@ class BlogController extends Controller
         $commentCount      = $thread['commentCount'];
         $likedCommentIds   = $thread['likedCommentIds'];
         $flaggedCommentIds = $thread['flaggedCommentIds'];
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
 
         /*
         |----------------------------------------------------------------------
@@ -259,9 +256,6 @@ class BlogController extends Controller
             type:        'article',
             author:      $post->user->name,
             publishedAt: $post->published_at?->toIso8601String(),
-//            image:       $post->cover_image
-//                ? asset('storage/' . $post->cover_image)
-//                : asset('images/og-default.jpg'),
         );
 
         /*
@@ -321,11 +315,7 @@ class BlogController extends Controller
             'reactionCounts', 'userReaction', 'likedCommentIds',
             'postSeries', 'seriesAllPosts', 'seriesPrev', 'seriesNext',
             'schemaBlogPost', 'schemaBreadcrumb',
-<<<<<<< HEAD
             'commentsOpen', 'commentCount', 'flaggedCommentIds'
-=======
-            'commentsOpen', 'commentCount', 'flaggedCommentIds',
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
         ));
     }
 
@@ -397,7 +387,6 @@ class BlogController extends Controller
     }
 
 
-<<<<<<< HEAD
     /*
     | storeComment() and destroyComment() unchanged — no SEO needed
     */
@@ -465,8 +454,6 @@ class BlogController extends Controller
         ]);
     }
 
-=======
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
     public function destroyComment(Request $request, Comment $comment): JsonResponse
     {
         $user = auth()->user();

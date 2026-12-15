@@ -87,11 +87,11 @@ Route::get('/category/{slug}/feed', [FeedController::class, 'category'])->name('
 Route::middleware(['auth', 'verified'])->group(function () {
 
     // Comments
-<<<<<<< HEAD
+
     Route::post('/comments', [BlogController::class, 'storeComment'])->middleware('throttle:12,1')->name('comments.store');
-=======
+
     Route::post('/comments', [PostCommentController::class, 'store'])->middleware('throttle:12,1')->name('comments.store');
->>>>>>> 7bc20e38b10380bda29ecc8b9cecf9be150b6a61
+
     Route::delete('/comments/{comment}', [BlogController::class, 'destroyComment'])->name('comments.destroy');
 
     // Claps
