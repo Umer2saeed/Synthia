@@ -35,28 +35,6 @@ class PostController extends Controller
     | Authors only see THEIR OWN posts.
     | This is enforced here in the query, not just in the view.
     */
-//    public function index(Request $request)
-//    {
-//        $query = Post::with(['user', 'category', 'tags'])->withCount(['comments'])->latest();
-//
-//        if (!auth()->user()->can('edit all posts')) {
-//            $query->where('user_id', auth()->id());
-//        }
-//
-//        // Filters
-//        if ($request->filled('status')) {
-//            $query->where('status', $request->status);
-//        }
-//
-//        if ($request->filled('search')) {
-//            $query->where('title', 'like', '%' . $request->search . '%');
-//        }
-//
-//        $posts = $query->paginate(10)->withQueryString();
-//
-//        return view('admin.posts.index', compact('posts'));
-//    }
-
     public function index(Request $request)
     {
         // Only whitelisted columns can be sorted, so nothing in the URL can reach the SQL.
@@ -133,8 +111,6 @@ class PostController extends Controller
     */
     public function store(StorePostRequest $request)
     {
-        $t0 = microtime(true);                                          // [timing] remove later
-
         $validated = $request->validated();
 
         if ($request->hasFile('cover_image')) {
@@ -147,19 +123,12 @@ class PostController extends Controller
 
         $validated['user_id']     = auth()->id();
         $validated['is_featured'] = $request->boolean('is_featured');
+        $validated['content']     = app(SanitizationService::class)->cleanRichText($validated['content'] ?? '');
 
-        $validated['content'] = app(SanitizationService::class)->cleanRichText($validated['content'] ?? '');
-
-        $t1 = microtime(true);                                          // [timing]
-
-        /*
-        | One transaction for all writes: one commit instead of one per statement.
-        | The queue jobs are dispatched AFTER it, once the data really exists.
-        */
+        // Single transaction for all writes; queue jobs dispatch after commit so data exists.
         $post = DB::transaction(function () use ($validated, $request) {
             $post = Post::create($validated);
             $post->tags()->sync($request->input('tags', []));
-
             $this->syncPostSeries($post, $request);
 
             ActivityLog::record(
@@ -181,16 +150,9 @@ class PostController extends Controller
             return $post;
         });
 
-        $t2 = microtime(true);                                          // [timing]
-
         if (! empty($validated['cover_image'])) {
             OptimizePostCoverJob::dispatch($post, $validated['cover_image']);
         }
-
-        Log::info(sprintf(                                              // [timing]
-            '[save-timing] store: prepare+sanitize %d ms | database %d ms | total %d ms',
-            ($t1 - $t0) * 1000, ($t2 - $t1) * 1000, (microtime(true) - $t0) * 1000
-        ));
 
         return redirect()->route('admin.posts.index')
             ->with('success', 'Post created successfully.');
@@ -252,13 +214,10 @@ class PostController extends Controller
 
     public function update(UpdatePostRequest $request, Post $post)
     {
-        $t0 = microtime(true);                                          // [timing] remove later
-
         $previousStatus = $post->status;
+        $validated      = $request->validated();
+        $oldCover       = null;
 
-        $validated = $request->validated();
-
-        $oldCover = null;
         if ($request->hasFile('cover_image')) {
             $oldCover = $post->cover_image;
             $validated['cover_image'] = $request->file('cover_image')->store('posts', 'public');
@@ -272,15 +231,12 @@ class PostController extends Controller
 
         $validated['content'] = app(SanitizationService::class)->cleanRichText($validated['content'] ?? '');
 
-        $t1 = microtime(true);                                          // [timing]
-
         DB::transaction(function () use ($post, $validated, $request, $previousStatus) {
-            // The revision must be taken BEFORE the update, so it holds the old content.
+            // Snapshot BEFORE updating so the revision holds the previous content.
             app(RevisionService::class)->snapshot($post);
 
             $post->update($validated);
             $post->tags()->sync($request->input('tags', []));
-
             $this->syncPostSeries($post, $request);
 
             ActivityLog::record(
@@ -289,7 +245,6 @@ class PostController extends Controller
                 model:       $post,
             );
 
-            // Compare with the status captured before the save (getOriginal() is already overwritten here).
             if ($previousStatus !== 'published' && $post->status === 'published') {
                 ActivityLog::record(
                     action:      ActivityLog::ACTION_POST_PUBLISHED,
@@ -301,9 +256,7 @@ class PostController extends Controller
             PostDraft::where('user_id', auth()->id())->where('post_id', $post->id)->delete();
         });
 
-        $t2 = microtime(true);                                          // [timing]
-
-        // The old cover file is only removed after the database save succeeded.
+        // Remove old cover only after the database transaction succeeds.
         if ($oldCover) {
             Storage::disk('public')->delete($oldCover);
         }
@@ -312,20 +265,12 @@ class PostController extends Controller
             OptimizePostCoverJob::dispatch($post->fresh(), $validated['cover_image']);
         }
 
-        $nowPublished    = $post->status === 'published';
-        $wasNotPublished = $previousStatus !== 'published';
-        $isNotOwnPost    = $post->user_id !== auth()->id();
-
-        if ($nowPublished && $wasNotPublished && $isNotOwnPost) {
+        if ($post->status === 'published' && $previousStatus !== 'published' && $post->user_id !== auth()->id()) {
             SendPostPublishedNotificationJob::dispatch($post->fresh());
         }
 
-        Log::info(sprintf(                                              // [timing]
-            '[save-timing] update: prepare+sanitize %d ms | database %d ms | total %d ms',
-            ($t1 - $t0) * 1000, ($t2 - $t1) * 1000, (microtime(true) - $t0) * 1000
-        ));
-
-        return redirect()->route('admin.posts.index')->with('success', 'Post updated successfully.');
+        return redirect()->route('admin.posts.index')
+            ->with('success', 'Post updated successfully.');
     }
 
     private function syncPostSeries(\App\Models\Post $post, Request $request): void

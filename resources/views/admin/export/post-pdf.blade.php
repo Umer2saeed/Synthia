@@ -153,7 +153,6 @@
         }
     </style>
 
-    <x-favicon />
 </head>
 <body>
 
