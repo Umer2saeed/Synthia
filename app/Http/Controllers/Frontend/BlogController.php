@@ -183,24 +183,36 @@ class BlogController extends Controller
         $userClaps  = (int) ($clapData->user_claps ?? 0);
         $maxClaps   = \App\Models\Clap::MAX_CLAPS_PER_USER;
 
-        /*
-        |----------------------------------------------------------------------
-        | Load comments with user in one query
-        |----------------------------------------------------------------------
-        | with('user') is already there — confirming it is correct.
-        */
+
+        $viewerId = auth()->id();
+
+        // Top-level comments, each with its replies. Pending items are visible only to their own author.
         $comments = $post->comments()
-            ->approved()
-            ->with(['user'])
+            ->whereNull('parent_id')
+            ->visibleTo($viewerId)
+            ->with([
+                'user',
+                'replies' => fn ($q) => $q->visibleTo($viewerId)->with('user')->withCount('likes')->oldest(),
+            ])
             ->withCount('likes')
             ->latest()
             ->get();
 
-        $likedCommentIds = auth()->check()
-            ? \App\Models\CommentLike::where('user_id', auth()->id())
-                ->whereIn('comment_id', $comments->pluck('id'))
-                ->pluck('comment_id')
-                ->toArray()
+        $commentCount = $post->comments()->approved()->count();
+
+        // IDs of every comment AND reply on the page, so like/report buttons know their state in one query each.
+        $threadIds = $comments->pluck('id')->merge(
+            $comments->flatMap(fn ($c) => $c->replies)->pluck('id')
+        );
+
+        $likedCommentIds = $viewerId
+            ? \App\Models\CommentLike::where('user_id', $viewerId)
+                ->whereIn('comment_id', $threadIds)->pluck('comment_id')->toArray()
+            : [];
+
+        $flaggedCommentIds = $viewerId
+            ? \App\Models\CommentFlag::where('user_id', $viewerId)
+                ->whereIn('comment_id', $threadIds)->pluck('comment_id')->toArray()
             : [];
 
         /*
@@ -238,9 +250,9 @@ class BlogController extends Controller
         );
 
         /*
-   | Load reaction counts and current user's reaction in one efficient block.
-   | We use a single query for counts and one EXISTS check for user reaction.
-   */
+       | Load reaction counts and current user's reaction in one efficient block.
+       | We use a single query for counts and one EXISTS check for user reaction.
+       */
         $reactionCounts  = $post->getReactionCounts();
         $userReaction    = auth()->check()
             ? Reaction::where('user_id', auth()->id())
@@ -251,10 +263,10 @@ class BlogController extends Controller
 
 
         /*
-    | Load series context for prev/next navigation.
-    | We load the first series this post belongs to.
-    | If a post is in multiple series, we show only the first.
-    */
+        | Load series context for prev/next navigation.
+        | We load the first series this post belongs to.
+        | If a post is in multiple series, we show only the first.
+        */
         $postSeries     = null;
         $seriesAllPosts = collect();
         $seriesPrev     = null;
@@ -294,7 +306,7 @@ class BlogController extends Controller
             'reactionCounts', 'userReaction', 'likedCommentIds',
             'postSeries', 'seriesAllPosts', 'seriesPrev', 'seriesNext',
             'schemaBlogPost', 'schemaBreadcrumb',
-            'commentsOpen',
+            'commentsOpen', 'commentCount', 'flaggedCommentIds'
         ));
     }
 
@@ -381,30 +393,55 @@ class BlogController extends Controller
         $post    = Post::published()->findOrFail($request->validated()['post_id']);
         $content = $request->validated()['content'];
 
+        /*
+        | Replies: only approved comments of THIS post can be replied to.
+        | A reply to a reply is attached to the top-level comment, which keeps threads at two levels.
+        */
+        $parentId = null;
+
+        if ($request->filled('parent_id')) {
+            $parent = Comment::where('post_id', $post->id)
+                ->where('is_approved', true)
+                ->find($request->input('parent_id'));
+
+            if (! $parent) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You can no longer reply to that comment. It may have been removed.',
+                ], 422);
+            }
+
+            $parentId = $parent->parent_id ?? $parent->id;
+        }
+
         $isApproved = $this->resolveApproval($content);
 
         $comment = Comment::create([
             'user_id'     => auth()->id(),
             'post_id'     => $post->id,
+            'parent_id'   => $parentId,
             'content'     => $content,
             'is_approved' => $isApproved,
         ]);
 
         $comment->load('user');
 
-        // Only notify the author about comments that are actually visible.
+        // Only notify the author about items that are actually visible.
         if ($isApproved) {
             SendNewCommentNotificationJob::dispatch($comment);
         }
 
         Cache::forget('author.analytics.' . $post->user_id);
 
+        $noun = $parentId ? 'reply' : 'comment';
+
         return response()->json([
-            'success' => true,
-            'html'    => view('frontend.partials._comment', compact('comment'))->render(),
-            'count'   => $post->comments()->approved()->count(),
-            'pending' => ! $isApproved,
-            'message' => $isApproved ? 'Comment posted.' : 'Your comment is awaiting moderation.',
+            'success'   => true,
+            'html'      => view('frontend.partials._comment', ['comment' => $comment, 'commentsOpen' => true])->render(),
+            'count'     => $post->comments()->approved()->count(),
+            'parent_id' => $parentId,
+            'pending'   => ! $isApproved,
+            'message'   => $isApproved ? ucfirst($noun) . ' posted.' : "Your {$noun} is awaiting moderation.",
         ]);
     }
 

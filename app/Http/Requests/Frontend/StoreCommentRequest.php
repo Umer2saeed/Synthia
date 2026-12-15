@@ -23,6 +23,7 @@ class StoreCommentRequest extends FormRequest
         return [
             'post_id' => ['required', 'integer', 'exists:posts,id'],
             'content' => ['required', 'string', 'min:3', 'max:1000'],
+            'parent_id' => ['nullable', 'integer', 'exists:comments,id'],
         ];
     }
 

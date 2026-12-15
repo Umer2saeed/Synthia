@@ -85,7 +85,7 @@ Route::get('/category/{slug}/feed', [FeedController::class, 'category'])->name('
 Route::middleware(['auth', 'verified'])->group(function () {
 
     // Comments
-    Route::post('/comments', [BlogController::class, 'storeComment'])->name('comments.store');
+    Route::post('/comments', [BlogController::class, 'storeComment'])->middleware('throttle:12,1')->name('comments.store');
     Route::delete('/comments/{comment}', [BlogController::class, 'destroyComment'])->name('comments.destroy');
 
     // Claps

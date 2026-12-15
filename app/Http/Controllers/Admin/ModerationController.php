@@ -12,17 +12,15 @@ class ModerationController extends Controller
 {
     public function index()
     {
-        // Pending = waiting for a moderator (is_approved = false)
         $pendingComments = Comment::where('is_approved', false)
-            ->with(['user', 'post:id,title,slug'])
+            ->with(['user', 'post:id,title,slug', 'parent.user'])
             ->withCount('flags')
             ->orderByDesc('created_at')
             ->paginate(20, ['*'], 'pending_page');
 
-        // Flagged = public comments that readers have reported
         $flaggedComments = Comment::where('is_approved', true)
             ->whereHas('flags')
-            ->with(['user', 'post:id,title,slug', 'flags.user'])
+            ->with(['user', 'post:id,title,slug', 'flags.user', 'parent.user'])
             ->withCount('flags')
             ->orderByDesc('flags_count')
             ->paginate(20, ['*'], 'flagged_page');
@@ -31,10 +29,7 @@ class ModerationController extends Controller
         $flaggedCount = Comment::where('is_approved', true)->whereHas('flags')->count();
 
         return view('admin.moderation.index', compact(
-            'pendingComments',
-            'flaggedComments',
-            'pendingCount',
-            'flaggedCount'
+            'pendingComments', 'flaggedComments', 'pendingCount', 'flaggedCount'
         ));
     }
 

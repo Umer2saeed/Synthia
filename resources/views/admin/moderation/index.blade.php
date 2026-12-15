@@ -189,6 +189,14 @@
 
                                     </div>
 
+
+                                    @if($comment->parent)
+                                        <p class="text-xs text-indigo-500 dark:text-indigo-400 mb-1.5">
+                                            ↩ Reply to {{ $comment->parent->user->name ?? 'a deleted user' }}:
+                                            “{{ Str::limit($comment->parent->content, 60) }}”
+                                        </p>
+                                    @endif
+
                                     {{-- Comment content --}}
                                     <div class="px-5 py-4">
                                         <p class="text-sm text-gray-700 dark:text-gray-300
@@ -301,6 +309,14 @@
                                     </span>
 
                                 </div>
+
+
+                                @if($comment->parent)
+                                    <p class="text-xs text-indigo-500 dark:text-indigo-400 mb-1.5">
+                                        ↩ Reply to {{ $comment->parent->user->name ?? 'a deleted user' }}:
+                                        “{{ Str::limit($comment->parent->content, 60) }}”
+                                    </p>
+                                @endif
 
                                 <div class="px-5 py-4">
                                     <p class="text-sm text-gray-700 dark:text-gray-300

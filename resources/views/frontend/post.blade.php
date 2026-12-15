@@ -77,7 +77,7 @@
                                         {{ $post->formatted_views }} {{ $post->views === 1 ? 'view' : 'views' }}
                                     </span>
                                     <span>·</span>
-                                    <span>{{ $comments->count() }} {{ Str::plural('comment', $comments->count()) }}</span>
+                                    <span>{{ $commentCount }} {{ Str::plural('comment', $commentCount) }}</span>
                                 </div>
                             </div>
                         </div>
@@ -557,7 +557,7 @@
                                      bg-indigo-50 dark:bg-indigo-950
                                      text-indigo-600 dark:text-indigo-400
                                      text-xs font-medium rounded-full">
-                            {{ $post->comments()->approved()->count() }}
+                            {{ $commentCount }}
                         </span>
                     </h2>
 
@@ -920,6 +920,7 @@
                             commentList.insertAdjacentHTML('afterbegin', data.html);
                             countBadge.textContent = data.count;
                             textarea.value = '';
+                            if (data.pending && window.toast) toast.info(data.message);
                             if (charCount) charCount.textContent = '0';
 
                         } else if (response.status === 422) {
@@ -971,7 +972,7 @@
                             setTimeout(() => {
                                 commentEl.remove();
                                 const currentCount = parseInt(countBadge.textContent) || 0;
-                                countBadge.textContent = Math.max(0, currentCount - 1);
+                                countBadge.textContent = (typeof data.count === 'number') ? data.count : Math.max(0, currentCount - 1);
                                 if (commentList.querySelectorAll('.comment-item').length === 0) {
                                     commentList.innerHTML =
                                         '<p id="no-comments-msg" class="text-sm text-gray-400 dark:text-gray-500 text-center py-4">No comments yet. Be the first to comment!</p>';
@@ -1702,6 +1703,214 @@
                 notify('Network error. Please try again.', 'error');
             }
         });
+    </script>
+
+
+
+
+
+    <style>
+        /* The reply form opens with a smooth height + fade, and closes the same way */
+        .reply-slot { display: grid; grid-template-rows: 0fr; opacity: 0;
+            transition: grid-template-rows .3s cubic-bezier(.2,.8,.2,1), opacity .22s ease; }
+        .reply-slot.is-open { grid-template-rows: 1fr; opacity: 1; }
+        .reply-slot-inner { overflow: hidden; min-height: 0; }
+
+        .replies:not(:has(> .comment-item)) { display: none; }
+
+        .reply-enter { animation: reply-in .32s cubic-bezier(.2,.8,.2,1); }
+        @keyframes reply-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+        @media (prefers-reduced-motion: reduce) {
+            .reply-slot, .reply-enter { transition-duration: .01ms; animation-duration: .01ms; }
+        }
+    </style>
+
+    <script>
+        (function () {
+            const list = document.getElementById('comments-list');
+            if (!list) return;
+
+            const csrf      = document.querySelector('meta[name="csrf-token"]')?.content;
+            const POST_ID   = {{ $post->id }};
+            const STORE_URL = '{{ route('comments.store') }}';
+            const MY_AVATAR = @json(auth()->check() ? auth()->user()->avatar_url : '');
+
+            const esc     = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const isEmpty = ta => ta.value.trim() === (ta.dataset.prefill || '').trim();
+            const notify  = (msg, type) => window.toast ? window.toast[type](msg) : alert(msg);
+
+            function buildForm(commentId, name, prefill) {
+                const box = document.createElement('div');
+                box.className = 'reply-slot-inner';
+                box.innerHTML = `
+            <div class="pt-3">
+                <form class="reply-form flex gap-3" data-parent-id="${commentId}" data-no-spinner novalidate>
+                    <img src="${esc(MY_AVATAR)}" alt="" class="w-7 h-7 rounded-full object-cover shrink-0 mt-1
+                         border border-gray-200 dark:border-gray-700">
+                    <div class="flex-1 space-y-2">
+                        <textarea name="content" rows="2" maxlength="1000"
+                                  data-prefill="${esc(prefill)}"
+                                  placeholder="Write a reply to ${esc(name)}…"
+                                  class="w-full border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-sm
+                                         bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300
+                                         placeholder-gray-400 dark:placeholder-gray-600 resize-none
+                                         focus:outline-none focus:ring-2 focus:ring-indigo-300 dark:focus:ring-indigo-700"></textarea>
+                        <p class="reply-error text-red-500 text-xs hidden"></p>
+                        <div class="flex items-center justify-end gap-2">
+                            <button type="button" class="reply-cancel px-3 py-1.5 text-xs font-medium rounded-lg
+                                    text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                                Cancel
+                            </button>
+                            <button type="submit" class="reply-submit px-4 py-1.5 text-xs font-semibold rounded-lg
+                                    bg-indigo-600 hover:bg-indigo-700 text-white transition disabled:opacity-50">
+                                Reply
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>`;
+                return box;
+            }
+
+            function openForm(item, slot, btn) {
+                const name    = btn.dataset.replyTo;
+                const prefill = btn.dataset.isReply === '1' ? '@' + name + ' ' : '';
+
+                slot.replaceChildren(buildForm(item.dataset.commentId, name, prefill));
+
+                const ta = slot.querySelector('textarea');
+                ta.value = prefill;
+
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    slot.classList.add('is-open');
+                    ta.focus();
+                    ta.setSelectionRange(ta.value.length, ta.value.length);
+                }));
+            }
+
+            function closeForm(slot) {
+                if (!slot.classList.contains('is-open')) return;
+                slot.classList.remove('is-open');
+                setTimeout(() => { if (!slot.classList.contains('is-open')) slot.replaceChildren(); }, 320);
+            }
+
+            // Reply link: open the form, or close it again if it is still empty
+            list.addEventListener('click', function (e) {
+                const btn = e.target.closest('.reply-btn');
+                if (!btn) return;
+
+                const item = btn.closest('.comment-item');
+                const slot = item.querySelector(':scope > .reply-slot');
+                const ta   = slot.querySelector('textarea');
+
+                if (slot.classList.contains('is-open')) {
+                    if (ta && isEmpty(ta)) closeForm(slot); else if (ta) ta.focus();
+                    return;
+                }
+
+                openForm(item, slot, btn);
+            });
+
+            list.addEventListener('click', function (e) {
+                const cancel = e.target.closest('.reply-cancel');
+                if (cancel) closeForm(cancel.closest('.reply-slot'));
+            });
+
+            // Click outside an EMPTY form closes it. A form with text in it stays open.
+            document.addEventListener('mousedown', function (e) {
+                document.querySelectorAll('.reply-slot.is-open').forEach(function (slot) {
+                    if (slot.contains(e.target)) return;
+
+                    const ownBtn = slot.parentElement.querySelector(':scope > .group .reply-btn');
+                    if (ownBtn && ownBtn.contains(e.target)) return;
+
+                    const ta = slot.querySelector('textarea');
+                    if (ta && isEmpty(ta)) closeForm(slot);
+                });
+            });
+
+            document.addEventListener('keydown', function (e) {
+                const slot = e.target.closest ? e.target.closest('.reply-slot') : null;
+                if (!slot) return;
+
+                if (e.key === 'Escape') {
+                    const ta = slot.querySelector('textarea');
+                    if (ta && isEmpty(ta)) closeForm(slot);
+                }
+
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    slot.querySelector('form')?.requestSubmit();
+                }
+            });
+
+            function insertReply(data) {
+                const box = list.querySelector('.replies[data-replies-for="' + data.parent_id + '"]');
+                if (!box) return;
+
+                const tmp = document.createElement('div');
+                tmp.innerHTML = data.html.trim();
+
+                const node = tmp.firstElementChild;
+                node.classList.add('reply-enter');
+                box.appendChild(node);
+                node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            document.addEventListener('submit', async function (e) {
+                const form = e.target.closest('.reply-form');
+                if (!form) return;
+
+                e.preventDefault();
+
+                const ta    = form.querySelector('textarea');
+                const err   = form.querySelector('.reply-error');
+                const btn   = form.querySelector('.reply-submit');
+                const slot  = form.closest('.reply-slot');
+                const showError = msg => { err.textContent = msg; err.classList.remove('hidden'); };
+
+                err.classList.add('hidden');
+
+                if (isEmpty(ta)) { showError('Please write something first.'); return; }
+
+                btn.disabled = true;
+                btn.textContent = 'Posting…';
+
+                const body = new FormData();
+                body.append('post_id', POST_ID);
+                body.append('parent_id', form.dataset.parentId);
+                body.append('content', ta.value.trim());
+
+                try {
+                    const res  = await fetch(STORE_URL, {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                        body,
+                    });
+                    const data = await res.json().catch(() => ({}));
+
+                    if (res.ok && data.success) {
+                        insertReply(data);
+
+                        const badge = document.getElementById('comment-count');
+                        if (badge && typeof data.count === 'number') badge.textContent = data.count;
+
+                        ta.value = ta.dataset.prefill || '';
+                        closeForm(slot);
+                        notify(data.message, data.pending ? 'info' : 'success');
+                    } else if (res.status === 422 && data.errors) {
+                        showError(Object.values(data.errors)[0][0]);
+                    } else {
+                        showError(data.message || 'Something went wrong. Please try again.');
+                    }
+                } catch (error) {
+                    showError('Network error. Please check your connection.');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Reply';
+                }
+            });
+        })();
     </script>
 
 @endsection

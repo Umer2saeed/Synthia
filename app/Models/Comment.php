@@ -12,8 +12,10 @@ class Comment extends Model
     protected $fillable = [
         'user_id',
         'post_id',
+        'prent_id',
         'content',
         'is_approved',
+
     ];
 
     protected $casts = [
@@ -89,5 +91,31 @@ class Comment extends Model
     public function isFlaggedByUser(int $userId): bool
     {
         return $this->flags()->where('user_id', $userId)->exists();
+    }
+
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(Comment::class, 'parent_id');
+    }
+
+    public function replies(): HasMany
+    {
+        return $this->hasMany(Comment::class, 'parent_id');
+    }
+
+    /*
+    | What a visitor may see: approved comments, plus the viewer's OWN pending ones, so a
+    | reader who just posted sees their comment (marked "Pending") after a page reload.
+    */
+    public function scopeVisibleTo($query, ?int $userId)
+    {
+        return $query->where(function ($q) use ($userId) {
+            $q->where('is_approved', true);
+
+            if ($userId) {
+                $q->orWhere('user_id', $userId);
+            }
+        });
     }
 }
