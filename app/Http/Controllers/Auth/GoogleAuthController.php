@@ -4,102 +4,96 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Spatie\Permission\Models\Role;
 
 class GoogleAuthController extends Controller
 {
-    /*
-    | Redirect the user to Google's OAuth consent screen.
-    | Socialite handles building the redirect URL with the correct scopes.
-    */
-    public function redirect()
+    public function redirect(): RedirectResponse
     {
+        if (! config('services.google.client_id') || ! config('services.google.client_secret')) {
+            return redirect()->route('login')
+                ->with('error', 'Google sign-in is not configured yet.');
+        }
+
         return Socialite::driver('google')->redirect();
     }
 
-    /*
-    | Google redirects back here after the user consents.
-    | We find or create the user and log them in.
-    */
-    public function callback()
+    public function callback(): RedirectResponse
     {
         try {
             $googleUser = Socialite::driver('google')->user();
-        } catch (\Exception $e) {
-            /*
-            | User denied access or something went wrong on Google's end.
-            | Redirect back to login with a clear message.
-            */
+        } catch (\Throwable $e) {
+            Log::warning('Google OAuth callback failed', ['error' => $e->getMessage()]);
+
             return redirect()->route('login')
                 ->with('error', 'Google sign-in was cancelled or failed. Please try again.');
         }
 
-        /*
-        | Find existing user by google_id first (returning Google users).
-        | Fall back to email match (user registered manually, now using Google).
-        | Create a new account if neither exists.
-        */
-        $user = User::where('google_id', $googleUser->getId())->first()
-            ?? User::where('email', $googleUser->getEmail())->first();
+        $email    = $googleUser->getEmail();
+        $googleId = $googleUser->getId();
+
+        if (! $email || ! $googleId) {
+            return redirect()->route('login')
+                ->with('error', 'Google did not provide a valid email address.');
+        }
+
+        // Single query: match returning Google users first, then existing email accounts.
+        $user = User::where('google_id', $googleId)
+            ->orWhere('email', $email)
+            ->orderByRaw('google_id = ? DESC', [$googleId])
+            ->first();
 
         if ($user) {
-            /*
-            | Existing user — update their Google ID and avatar if not set.
-            | Never overwrite a manually set avatar with a Google one.
-            */
-            $updates = ['google_id' => $googleUser->getId()];
+            if (($user->status ?? 'active') === 'suspended') {
+                return redirect()->route('login')
+                    ->with('error', 'Your account has been suspended. Please contact support.');
+            }
 
-            if (!$user->avatar && $googleUser->getAvatar()) {
+            // Use forceFill so non-fillable auth columns persist reliably in one UPDATE.
+            $updates = [
+                'google_id'     => $googleId,
+                'last_login_at' => now(),
+            ];
+
+            // Mark verified if they registered manually earlier and never verified.
+            if (! $user->email_verified_at) {
+                $updates['email_verified_at'] = now();
+            }
+
+            // Never overwrite a user's custom uploaded avatar.
+            if (! $user->avatar && $googleUser->getAvatar()) {
                 $updates['avatar'] = $googleUser->getAvatar();
             }
 
-            $user->update($updates);
-
+            $user->forceFill($updates)->save();
         } else {
-            /*
-            | New user — create an account from the Google profile.
-            | Mark email as verified immediately (Google already verified it).
-            | Assign the default 'reader' role.
-            */
-            $user = User::create([
-                'name'              => $googleUser->getName(),
-                'email'             => $googleUser->getEmail(),
-                'google_id'         => $googleUser->getId(),
+            $user = new User();
+            $user->forceFill([
+                'name'              => $googleUser->getName() ?: Str::before($email, '@'),
+                'email'             => $email,
+                'google_id'         => $googleId,
                 'avatar'            => $googleUser->getAvatar(),
-                'password'          => bcrypt(Str::random(32)), // random — user can set via forgot password
+                'password'          => bcrypt(Str::random(32)),
                 'email_verified_at' => now(),
-            ]);
+                'last_login_at'     => now(),
+            ])->save();
 
-            /*
-            | Assign reader role by default.
-            | If the 'reader' role doesn't exist yet, skip gracefully.
-            */
-            $readerRole = Role::where('name', 'reader')->first();
-            if ($readerRole) {
-                $user->assignRole($readerRole);
+            if (Role::where('name', 'reader')->exists()) {
+                $user->assignRole('reader');
             }
         }
 
-        /*
-        | Log the user in and regenerate the session for security.
-        | Remember = true so they stay logged in across browser restarts.
-        */
         Auth::login($user, true);
         request()->session()->regenerate();
 
-        // Record last login
-        $user->update(['last_login_at' => now()]);
-
-        /*
-        | Role-based redirect — same logic as AuthenticatedSessionController.
-        | Readers go to the frontend; everyone else goes to the admin dashboard.
-        */
         if ($user->hasRole('reader')) {
             return redirect()->route('home')
-                ->with('success', 'Welcome to Synthia, ' . $user->name . '!');
+                ->with('success', 'Welcome to ' . config('app.name', 'Synthia') . ', ' . $user->name . '!');
         }
 
         return redirect()->intended(route('admin.dashboard'));
