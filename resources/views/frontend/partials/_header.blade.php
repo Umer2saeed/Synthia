@@ -16,7 +16,7 @@
                        class="flex items-center gap-1.5 text-sm font-medium
                           {{ request()->routeIs('feed.activity')
                               ? 'text-indigo-600 dark:text-indigo-400'
-                           : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
+                              : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
                         Feed
                     </a>
                 @endauth
@@ -25,7 +25,7 @@
                    class="flex items-center gap-1.5 text-sm font-medium
                   {{ request()->routeIs('trending')
                       ? 'text-indigo-600 dark:text-indigo-400'
-                           : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
+                      : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
                     Trending
                 </a>
 
@@ -49,7 +49,7 @@
                    {{ request()->routeIs('reading-lists.index')
                        ? 'text-indigo-600 dark:text-indigo-400'
                        : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
-                            Lists
+                        Lists
                     </a>
                 @endauth
 
@@ -58,59 +58,59 @@
                        class="flex items-center gap-1.5 text-sm font-medium
                       {{ request()->routeIs('frontend.author.analytics')
                           ? 'text-indigo-600 dark:text-indigo-400'
-                           : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
+                          : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
                         Analytics
                     </a>
                 @endauth
 
-                    {{-- Categories Dropdown --}}
-                    <div class="relative group">
-                        <a href="{{ route('categories.index') }}"
-                           class="flex items-center gap-1 text-sm font-medium transition-colors
-                                  {{ request()->routeIs('categories.index', 'blog.category')
-                                      ? 'text-indigo-600 dark:text-indigo-400'
-                                      : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
-                            Categories
-                            <svg class="w-3.5 h-3.5 mt-0.5 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                            </svg>
-                        </a>
+                {{-- Categories Dropdown --}}
+                <div class="relative group">
+                    <a href="{{ route('categories.index') }}"
+                       class="flex items-center gap-1 text-sm font-medium transition-colors
+                              {{ request()->routeIs('categories.index', 'blog.category')
+                                  ? 'text-indigo-600 dark:text-indigo-400'
+                                  : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
+                        Categories
+                        <svg class="w-3.5 h-3.5 mt-0.5 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </a>
 
-                        {{-- pt-2 is a hover bridge: the pointer can travel from the link to the menu without it closing --}}
-                        <div class="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-64
-                                    opacity-0 invisible translate-y-1
-                                    group-hover:opacity-100 group-hover:visible group-hover:translate-y-0
-                                    transition-all duration-200">
-                            <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800
-                                        rounded-xl shadow-xl overflow-hidden">
-                                @php
-                                    $navCategories = \App\Models\Category::withCount(['posts' => fn ($q) => $q->published()])
-                                        ->orderByDesc('posts_count')->limit(6)->get();
-                                @endphp
+                    {{-- pt-2 is a hover bridge so the pointer can reach the menu without closing it --}}
+                    <div class="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-64
+                                opacity-0 invisible translate-y-1
+                                group-hover:opacity-100 group-hover:visible group-hover:translate-y-0
+                                transition-all duration-200">
+                        <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800
+                                    rounded-xl shadow-xl overflow-hidden">
+                            @php
+                                // Served from CacheService (0 DB queries on cache hit).
+                                $navCategories = app(\App\Services\CacheService::class)->getNavbarCategories(6);
+                            @endphp
 
-                                @foreach($navCategories as $navCat)
-                                    <a href="{{ route('blog.category', $navCat->slug) }}"
-                                       class="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300
-                                              hover:bg-indigo-50 dark:hover:bg-gray-800
-                                              hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
-                                            <span class="relative w-9 h-9 rounded-lg overflow-hidden shrink-0">
-                                                <x-category-cover :category="$navCat" initial-class="text-sm"
-                                                                  class="absolute inset-0 w-full h-full" />
-                                            </span>
-                                        <span class="flex-1 truncate">{{ $navCat->name }}</span>
-                                        <span class="text-xs text-gray-400">{{ $navCat->posts_count }}</span>
-                                    </a>
-                                @endforeach
-
-                                <a href="{{ route('categories.index') }}"
-                                   class="block px-4 py-2.5 text-sm font-medium text-indigo-600 dark:text-indigo-400
-                                          border-t border-gray-100 dark:border-gray-800
-                                          hover:bg-indigo-50 dark:hover:bg-gray-800 transition-colors">
-                                    All topics →
+                            @foreach($navCategories as $navCat)
+                                <a href="{{ route('blog.category', $navCat->slug) }}"
+                                   class="flex items-center gap-3 px-3 py-2 text-sm text-gray-700 dark:text-gray-300
+                                          hover:bg-indigo-50 dark:hover:bg-gray-800
+                                          hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">
+                                    <span class="relative w-9 h-9 rounded-lg overflow-hidden shrink-0">
+                                        <x-category-cover :category="$navCat" initial-class="text-sm"
+                                                          class="absolute inset-0 w-full h-full" />
+                                    </span>
+                                    <span class="flex-1 truncate">{{ $navCat->name }}</span>
+                                    <span class="text-xs text-gray-400">{{ $navCat->posts_count }}</span>
                                 </a>
-                            </div>
+                            @endforeach
+
+                            <a href="{{ route('categories.index') }}"
+                               class="block px-4 py-2.5 text-sm font-medium text-indigo-600 dark:text-indigo-400
+                                      border-t border-gray-100 dark:border-gray-800
+                                      hover:bg-indigo-50 dark:hover:bg-gray-800 transition-colors">
+                                All topics →
+                            </a>
                         </div>
                     </div>
+                </div>
             </nav>
 
             {{-- Right side: Search + Dark Mode + Auth --}}
@@ -162,7 +162,7 @@
                             <img src="{{ auth()->user()->avatar_url }}"
                                  alt="{{ auth()->user()->name }}"
                                  class="w-8 h-8 rounded-full object-cover border-2
-                        border-indigo-100 dark:border-indigo-900">
+                                        border-indigo-100 dark:border-indigo-900">
                             <svg class="w-3.5 h-3.5 text-gray-400 hidden sm:block"
                                  fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round"
@@ -287,16 +287,15 @@
                 @else
                     <a href="{{ route('login') }}"
                        class="text-sm font-medium text-gray-600 dark:text-gray-300
-              hover:text-gray-900 dark:hover:text-white transition-colors">
+                              hover:text-gray-900 dark:hover:text-white transition-colors">
                         Login
                     </a>
                     <a href="{{ route('register') }}"
                        class="hidden sm:block px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700
-              text-white text-sm font-medium rounded-lg transition-colors">
+                              text-white text-sm font-medium rounded-lg transition-colors">
                         Sign Up
                     </a>
                 @endauth
-
 
                 {{-- Mobile menu button --}}
                 <button id="mobile-menu-btn"

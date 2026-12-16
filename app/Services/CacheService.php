@@ -13,73 +13,81 @@ use Illuminate\Support\Facades\Cache;
 
 class CacheService
 {
-    const TTL_SHORT  = 300;
-    const TTL_MEDIUM = 1800;
-    const TTL_LONG   = 3600;
+    public const TTL_SHORT  = 300;
+    public const TTL_MEDIUM = 1800;
+    public const TTL_LONG   = 3600;
 
-    /*
-    |--------------------------------------------------------------------------
-    | getSidebarCategories()
-    |--------------------------------------------------------------------------
-    | We convert the Eloquent Collection to a plain array before caching
-    | using toArray(). On retrieval we wrap it back in a Collection using
-    | collect(). This avoids the unserialize/incomplete object error.
-    */
-    public function getSidebarCategories(): Collection
+    /**
+     * All categories ordered by published post count, cached as plain arrays
+     * so sidebar, navbar, and footer run 0 SQL queries on cache hit.
+     */
+    private function getCachedCategoryRows(): array
     {
-        $ids = Cache::remember(
+        return Cache::remember(
             CacheKeys::SIDEBAR_CATEGORIES,
             self::TTL_LONG,
-            fn() => \App\Models\Category::withCount([
-                'posts' => fn($q) => $q->published()
-            ])
-                ->having('posts_count', '>', 0)
+            fn() => Category::withCount(['posts' => fn($q) => $q->published()])
                 ->orderByDesc('posts_count')
-                ->limit(10)
-                ->pluck('id')
-                ->toArray()
+                ->get()
+                ->map(fn(Category $cat) => [
+                    'id'          => $cat->id,
+                    'name'        => $cat->name,
+                    'slug'        => $cat->slug,
+                    'image'       => $cat->image,
+                    'image_url'   => $cat->image_url,
+                    'posts_count' => (int) $cat->posts_count,
+                ])
+                ->all()
         );
-
-        if (empty($ids)) return collect();
-
-        return \App\Models\Category::withCount([
-            'posts' => fn($q) => $q->published()
-        ])
-            ->whereIn('id', $ids)
-            ->orderByDesc('posts_count')
-            ->get();
     }
 
-    public function getSidebarTags(): Collection
+    public function getSidebarCategories(int $limit = 10): Collection
     {
-        $ids = Cache::remember(
+        return collect($this->getCachedCategoryRows())
+            ->filter(fn(array $cat) => $cat['posts_count'] > 0)
+            ->take($limit)
+            ->map(fn(array $cat) => (object) $cat)
+            ->values();
+    }
+
+    public function getFooterCategories(int $limit = 5): Collection
+    {
+        return collect($this->getCachedCategoryRows())
+            ->take($limit)
+            ->map(fn(array $cat) => (object) $cat)
+            ->values();
+    }
+
+    public function getNavbarCategories(int $limit = 8): Collection
+    {
+        return collect($this->getCachedCategoryRows())
+            ->take($limit)
+            ->map(fn(array $cat) => (object) $cat)
+            ->values();
+    }
+
+    public function getSidebarTags(int $limit = 20): Collection
+    {
+        $rows = Cache::remember(
             CacheKeys::SIDEBAR_TAGS,
             self::TTL_LONG,
-            fn() => \App\Models\Tag::withCount([
-                'posts' => fn($q) => $q->published()
-            ])
+            fn() => Tag::withCount(['posts' => fn($q) => $q->published()])
                 ->having('posts_count', '>', 0)
                 ->orderByDesc('posts_count')
-                ->limit(20)
-                ->pluck('id')
-                ->toArray()
+                ->limit($limit)
+                ->get(['id', 'name', 'slug'])
+                ->map(fn(Tag $tag) => [
+                    'id'          => $tag->id,
+                    'name'        => $tag->name,
+                    'slug'        => $tag->slug,
+                    'posts_count' => (int) $tag->posts_count,
+                ])
+                ->all()
         );
 
-        if (empty($ids)) return collect();
-
-        return \App\Models\Tag::withCount([
-            'posts' => fn($q) => $q->published()
-        ])
-            ->whereIn('id', $ids)
-            ->orderByDesc('posts_count')
-            ->get();
+        return collect($rows)->map(fn(array $tag) => (object) $tag);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | getFeaturedPosts()
-    |--------------------------------------------------------------------------
-    */
     public function getFeaturedPosts(int $limit = 3): Collection
     {
         $ids = Cache::remember(
@@ -90,24 +98,10 @@ class CacheService
                 ->latest('published_at')
                 ->limit($limit)
                 ->pluck('id')
-                ->toArray()
+                ->all()
         );
 
-        if (empty($ids)) {
-            return collect();
-        }
-
-        return Post::with(['user', 'category', 'tags'])
-            ->withCount([
-                'claps',
-                'comments',
-                'bookmarks' => fn($q) => $q->where('user_id', auth()->id() ?? 0),
-            ])
-            ->whereIn('id', $ids)
-            ->published()
-            ->get()
-            ->sortBy(fn($post) => array_search($post->id, $ids))
-            ->values();
+        return $this->hydratePostCardsByIds($ids);
     }
 
     public function getLatestPosts(int $limit = 9): Collection
@@ -119,17 +113,105 @@ class CacheService
                 ->latest('published_at')
                 ->limit($limit)
                 ->pluck('id')
-                ->toArray()
+                ->all()
+        );
+
+        return $this->hydratePostCardsByIds($ids);
+    }
+
+    public function getPostBySlug(string $slug): ?Post
+    {
+        return Post::with(['user', 'category', 'tags'])
+            ->published()
+            ->where('slug', $slug)
+            ->first();
+    }
+
+    public function getRelatedPosts(Post $post, int $limit = 3): Collection
+    {
+        $ids = Cache::remember(
+            CacheKeys::postRelated($post->id),
+            self::TTL_MEDIUM,
+            fn() => Post::published()
+                ->where('category_id', $post->category_id)
+                ->where('id', '!=', $post->id)
+                ->latest('published_at')
+                ->limit($limit)
+                ->pluck('id')
+                ->all()
         );
 
         if (empty($ids)) {
             return collect();
         }
 
-        /*
-        | Add withCount here so the home page post cards do not
-        | fire per-post queries for clap counts and comment counts.
-        */
+        $order = array_flip($ids);
+
+        return Post::with(['user', 'category'])
+            ->whereIn('id', $ids)
+            ->get()
+            ->sortBy(fn(Post $p) => $order[$p->id] ?? PHP_INT_MAX)
+            ->values();
+    }
+
+    public function getDashboardStats(): array
+    {
+        return Cache::remember(
+            CacheKeys::DASHBOARD_STATS,
+            self::TTL_SHORT,
+            function () {
+                $now = now();
+
+                // Single GROUP BY query powers all three status counts + chart data.
+                $postsByStatus = Post::selectRaw('status, count(*) as count')
+                    ->groupBy('status')
+                    ->pluck('count', 'status')
+                    ->toArray();
+
+                return [
+                    'totalPosts'       => Post::withTrashed()->count(),
+                    'postsThisMonth'   => Post::whereMonth('created_at', $now->month)
+                        ->whereYear('created_at', $now->year)
+                        ->count(),
+                    'totalComments'    => Comment::approved()->count(),
+                    'commentsThisWeek' => Comment::approved()
+                        ->where('created_at', '>=', $now->copy()->subDays(7))
+                        ->count(),
+                    'totalUsers'       => User::count(),
+                    'usersThisMonth'   => User::whereMonth('created_at', $now->month)
+                        ->whereYear('created_at', $now->year)
+                        ->count(),
+                    'totalCategories'  => Category::count(),
+                    'totalTags'        => Tag::count(),
+                    'pendingComments'  => Comment::pending()->count(),
+                    'draftPosts'       => (int) ($postsByStatus['draft'] ?? 0),
+                    'scheduledPosts'   => (int) ($postsByStatus['scheduled'] ?? 0),
+                    'publishedPosts'   => (int) ($postsByStatus['published'] ?? 0),
+                    'postsByStatus'    => $postsByStatus,
+                    'topCategories'    => Category::withCount('posts')
+                        ->orderByDesc('posts_count')
+                        ->limit(5)
+                        ->get()
+                        ->toArray(),
+                    'topTags'          => Tag::withCount('posts')
+                        ->orderByDesc('posts_count')
+                        ->limit(8)
+                        ->get()
+                        ->toArray(),
+                ];
+            }
+        );
+    }
+
+    private function hydratePostCardsByIds(array $ids): Collection
+    {
+        if (empty($ids)) {
+            return collect();
+        }
+
+        // O(1) lookup map to preserve the cached ID ordering in PHP.
+        $order = array_flip($ids);
+
         return Post::with(['user', 'category', 'tags'])
             ->withCount([
                 'claps',
@@ -139,144 +221,10 @@ class CacheService
             ->whereIn('id', $ids)
             ->published()
             ->get()
-            ->sortBy(fn($post) => array_search($post->id, $ids))
+            ->sortBy(fn(Post $post) => $order[$post->id] ?? PHP_INT_MAX)
             ->values();
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | getPostBySlug()
-    |--------------------------------------------------------------------------
-    | For a single post we cache the array representation and rebuild
-    | a plain collection with one item — the controller checks for null.
-    |
-    | WHY not rebuild as a Post model?
-    | Rebuilding Eloquent models from arrays requires hydration logic.
-    | The simpler approach is to cache the array and let the controller
-    | query fresh when needed for a single post (still fast with indexes).
-    |
-    | For the single post page we skip caching entirely and query directly.
-    | Single post pages are already fast due to MySQL indexes on slug.
-    | The benefit of caching a single post is small compared to the
-    | complexity of rebuilding model relationships from arrays.
-    |--------------------------------------------------------------------------
-    */
-    public function getPostBySlug(string $slug): ?Post
-    {
-        /*
-        | For single posts we query directly without caching.
-        | MySQL uses the slug index so this is one fast query.
-        | Caching Eloquent models with nested relationships
-        | causes the incomplete object error you are seeing.
-        */
-        return Post::with(['user', 'category', 'tags'])
-            ->published()
-            ->where('slug', $slug)
-            ->first();
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | getRelatedPosts()
-    |--------------------------------------------------------------------------
-    */
-    public function getRelatedPosts(Post $post, int $limit = 3): Collection
-    {
-        $ids = Cache::remember(
-            CacheKeys::postRelated($post->id),
-            self::TTL_MEDIUM,
-            fn() => Post::with(['user', 'category'])
-                ->published()
-                ->where('category_id', $post->category_id)
-                ->where('id', '!=', $post->id)
-                ->latest('published_at')
-                ->limit($limit)
-                ->pluck('id')
-                ->toArray()
-        );
-
-        if (empty($ids)) {
-            return collect();
-        }
-
-        return Post::with(['user', 'category'])
-            ->whereIn('id', $ids)
-            ->get()
-            ->sortBy(fn($p) => array_search($p->id, $ids))
-            ->values();
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | getDashboardStats()
-    |--------------------------------------------------------------------------
-    | Dashboard stats are scalar values and simple arrays — no Eloquent models.
-    | These are safe to cache directly because they contain only:
-    |   - integers (counts)
-    |   - plain Laravel Collection from pluck() (not Eloquent Collection)
-    |   - plain arrays from get()->toArray() for top categories/tags
-    */
-    public function getDashboardStats(): array
-    {
-        return Cache::remember(
-            CacheKeys::DASHBOARD_STATS,
-            self::TTL_SHORT,
-            function () {
-                /*
-                | All values here must be plain PHP scalars or plain arrays.
-                | NO Eloquent models, NO Eloquent Collections, NO Paginators.
-                |
-                | topCategories and topTags use ->get()->toArray() to convert
-                | Eloquent Collection → plain PHP array before caching.
-                | The dashboard blade iterates over these arrays using @foreach
-                | and accesses values with $item['name'] not $item->name.
-                |
-                | postsByStatus uses ->pluck() which returns a plain
-                | Illuminate\Support\Collection of scalars — safe to cache.
-                */
-                return [
-                    'totalPosts'       => Post::withTrashed()->count(),
-                    'postsThisMonth'   => Post::whereMonth('created_at', now()->month)
-                        ->whereYear('created_at', now()->year)
-                        ->count(),
-                    'totalComments'    => Comment::approved()->count(),
-                    'commentsThisWeek' => Comment::approved()
-                        ->where('created_at', '>=', now()->subDays(7))
-                        ->count(),
-                    'totalUsers'       => User::count(),
-                    'usersThisMonth'   => User::whereMonth('created_at', now()->month)
-                        ->whereYear('created_at', now()->year)
-                        ->count(),
-                    'totalCategories'  => Category::count(),
-                    'totalTags'        => Tag::count(),
-                    'pendingComments'  => Comment::pending()->count(),
-                    'draftPosts'       => Post::where('status', 'draft')->count(),
-                    'scheduledPosts'   => Post::where('status', 'scheduled')->count(),
-                    'publishedPosts'   => Post::where('status', 'published')->count(),
-                    'postsByStatus'    => Post::selectRaw('status, count(*) as count')
-                        ->groupBy('status')
-                        ->pluck('count', 'status')
-                        ->toArray(), // convert to plain array
-                    'topCategories'    => Category::withCount('posts')
-                        ->orderByDesc('posts_count')
-                        ->limit(5)
-                        ->get()
-                        ->toArray(), // plain array
-                    'topTags'          => Tag::withCount('posts')
-                        ->orderByDesc('posts_count')
-                        ->limit(8)
-                        ->get()
-                        ->toArray(), // plain array
-                ];
-            }
-        );
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Cache invalidation methods — unchanged from before
-    |--------------------------------------------------------------------------
-    */
     public function clearPostCaches(Post $post): void
     {
         Cache::forget(CacheKeys::postBySlug($post->slug));
@@ -308,8 +256,7 @@ class CacheService
 
     public function clearAll(): void
     {
-        Cache::forget(CacheKeys::SIDEBAR_CATEGORIES);
-        Cache::forget(CacheKeys::SIDEBAR_TAGS);
+        $this->clearSidebarCaches();
         Cache::forget(CacheKeys::HOME_FEATURED_POSTS);
         Cache::forget(CacheKeys::HOME_LATEST_POSTS);
         Cache::forget(CacheKeys::DASHBOARD_STATS);
