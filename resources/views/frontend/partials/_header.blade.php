@@ -37,9 +37,9 @@
                     Home
                 </a>
                 <a href="{{ route('blog') }}" class="text-sm font-medium transition-colors
-                       {{ request()->routeIs('blog*')
-                           ? 'text-indigo-600 dark:text-indigo-400'
-                           : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
+                   {{ request()->routeIs('blog*') && ! request()->routeIs('blog.category')
+                       ? 'text-indigo-600 dark:text-indigo-400'
+                       : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
                     Blog
                 </a>
 
@@ -53,7 +53,7 @@
                     </a>
                 @endauth
 
-                @auth
+                @can('create posts')
                     <a href="{{ route('frontend.author.analytics') }}"
                        class="flex items-center gap-1.5 text-sm font-medium
                       {{ request()->routeIs('frontend.author.analytics')
@@ -61,7 +61,7 @@
                           : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white' }}">
                         Analytics
                     </a>
-                @endauth
+                @endcan
 
                 {{-- Categories Dropdown --}}
                 <div class="relative group">
@@ -310,32 +310,77 @@
         </div>
 
         {{-- Mobile Menu --}}
+        @php
+            $mobileLink = fn(bool $active): string => 'block px-3 py-2 text-sm font-medium rounded-lg transition-colors ' . (
+                $active
+                    ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400'
+                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+            );
+        @endphp
+
         <div id="mobile-menu"
              class="hidden md:hidden border-t border-gray-100 dark:border-gray-800 py-3 space-y-1">
+            @auth
+                <a href="{{ route('feed.activity') }}"
+                   class="{{ $mobileLink(request()->routeIs('feed.activity')) }}">
+                    Feed
+                </a>
+            @endauth
+
+            <a href="{{ route('trending') }}"
+               class="{{ $mobileLink(request()->routeIs('trending')) }}">
+                Trending
+            </a>
+
             <a href="{{ route('home') }}"
-               class="block px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg">
+               class="{{ $mobileLink(request()->routeIs('home')) }}">
                 Home
             </a>
+
+            {{-- Exclude blog.category so Blog and Categories do not highlight at the same time --}}
             <a href="{{ route('blog') }}"
-               class="block px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg">
+               class="{{ $mobileLink(request()->routeIs('blog*') && ! request()->routeIs('blog.category')) }}">
                 Blog
             </a>
+
+            @auth
+                <a href="{{ route('reading-lists.index') }}"
+                   class="{{ $mobileLink(request()->routeIs('reading-lists.*')) }}">
+                    Lists
+                </a>
+            @endauth
+
             <a href="{{ route('categories.index') }}"
-               class="block px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg">
+               class="{{ $mobileLink(request()->routeIs('categories.index', 'blog.category')) }}">
                 Categories
             </a>
+
             @auth
-                <a href="{{ route('admin.dashboard') }}"
-                   class="block px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-800 rounded-lg">
-                    Dashboard
-                </a>
+                @can('create posts')
+                    <a href="{{ route('frontend.author.analytics') }}"
+                       class="{{ $mobileLink(request()->routeIs('frontend.author.analytics')) }}">
+                        Analytics
+                    </a>
+                @endcan
+
+                @can('access admin panel')
+                    <a href="{{ route('admin.dashboard') }}"
+                       class="{{ $mobileLink(request()->routeIs('admin.*')) }}">
+                        Admin Panel
+                    </a>
+                @else
+                    <a href="{{ route('frontend.reader.dashboard') }}"
+                       class="{{ $mobileLink(request()->routeIs('frontend.reader.dashboard')) }}">
+                        Reader Dashboard
+                    </a>
+                @endcan
             @else
                 <a href="{{ route('login') }}"
-                   class="block px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 rounded-lg">
+                   class="{{ $mobileLink(request()->routeIs('login')) }}">
                     Login
                 </a>
                 <a href="{{ route('register') }}"
-                   class="block px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-gray-800 rounded-lg">
+                   class="{{ $mobileLink(request()->routeIs('register')) }}">
                     Sign Up
                 </a>
             @endauth

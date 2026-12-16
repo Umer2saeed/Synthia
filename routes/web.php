@@ -131,7 +131,10 @@ Route::middleware(['auth'])->name('frontend.')->group(function () {
 
     Route::get('/dashboard', [ReaderDashboardController::class,'index'])->name('reader.dashboard');
 
-    Route::get('/author/analytics', [AuthorAnalyticsController::class, 'index'])->name('author.analytics');
+//    Route::get('/author/analytics', [AuthorAnalyticsController::class, 'index'])->name('author.analytics');
+
+    // Only writers (author, editor, admin) can access author analytics.
+    Route::get('/author/analytics', [AuthorAnalyticsController::class, 'index'])->middleware('permission:create posts')->name('author.analytics');
 });
 
 /*
