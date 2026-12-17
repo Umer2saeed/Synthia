@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\SendNewFollowerNotificationJob;
 use App\Models\Follow;
 use App\Models\User;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -69,6 +70,8 @@ class FollowController extends Controller
 
             if ($followRecord) {
                 SendNewFollowerNotificationJob::dispatch($followRecord);
+                // Event 4: In-app + live notification (deduplicated once per follower)
+                app(NotificationDispatcher::class)->notifyNewFollower($author, $currentUser);
             }
         }
 

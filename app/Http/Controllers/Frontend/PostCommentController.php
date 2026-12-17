@@ -9,6 +9,7 @@ use App\Models\Post;
 use App\Services\CommentPublisher;
 use App\Services\SettingsService;
 use App\Services\SpamFilterService;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\JsonResponse;
 
 class PostCommentController extends Controller
@@ -77,6 +78,9 @@ class PostCommentController extends Controller
 
         if ($isApproved) {
             $this->publisher->published($comment);
+        } else {
+            // Event 6: Alert staff that a new comment is awaiting moderation
+            app(NotificationDispatcher::class)->syncPendingModeration(showToast: true);
         }
 
         $noun = $rootId ? 'reply' : 'comment';

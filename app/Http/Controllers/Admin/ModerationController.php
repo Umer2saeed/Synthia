@@ -6,12 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Comment;
 use App\Models\CommentFlag;
 use App\Services\CommentPublisher;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class ModerationController extends Controller
 {
-    public function __construct(private CommentPublisher $publisher) {}
+    public function __construct(
+        private CommentPublisher $publisher,
+        private NotificationDispatcher $notifications,
+    ) {}
 
     public function index()
     {
@@ -43,18 +47,25 @@ class ModerationController extends Controller
         $comment->update(['is_approved' => true]);
         $comment->flags()->delete();
 
-        // Notify only when it really just became public
         if ($wasPending) {
             $this->publisher->published($comment);
+            // Event 3: Notify the commenter that a moderator approved their comment
+            $this->notifications->notifyCommentApproved($comment, auth()->id());
+            // Event 6: Quietly decrement/clear staff moderation count
+            $this->notifications->syncPendingModeration(showToast: false);
         }
 
         return back()->with('success', 'Comment approved.');
     }
 
-    // A true/false column has no "rejected" state, so rejecting removes the comment (and its replies).
     public function reject(Comment $comment): RedirectResponse
     {
+        $wasPending = ! $comment->is_approved;
         $comment->delete();
+
+        if ($wasPending) {
+            $this->notifications->syncPendingModeration(showToast: false);
+        }
 
         return back()->with('success', 'Comment removed.');
     }
@@ -80,12 +91,25 @@ class ModerationController extends Controller
             CommentFlag::whereIn('comment_id', $request->ids)->delete();
             Comment::whereIn('id', $pending->pluck('id'))->update(['is_approved' => true]);
 
-            $pending->each(fn (Comment $c) => $this->publisher->published($c));
+            $moderatorId = auth()->id();
+            $pending->each(function (Comment $c) use ($moderatorId) {
+                $this->publisher->published($c);
+                $this->notifications->notifyCommentApproved($c, $moderatorId);
+            });
+
+            if ($pending->isNotEmpty()) {
+                $this->notifications->syncPendingModeration(showToast: false);
+            }
 
             return back()->with('success', $pending->count() . ' comment(s) approved.');
         }
 
-        $count = Comment::whereIn('id', $request->ids)->delete();
+        $hadPending = Comment::whereIn('id', $request->ids)->where('is_approved', false)->exists();
+        $count      = Comment::whereIn('id', $request->ids)->delete();
+
+        if ($hadPending) {
+            $this->notifications->syncPendingModeration(showToast: false);
+        }
 
         return back()->with('success', "{$count} comment(s) removed.");
     }

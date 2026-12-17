@@ -7,6 +7,7 @@ use App\Models\Post;
 use App\Services\BadgeService;
 use App\Services\CacheService;
 use App\Services\OgImageService;
+use App\Services\NotificationDispatcher;
 use Illuminate\Support\Facades\Cache;
 
 class PostObserver
@@ -25,6 +26,7 @@ class PostObserver
 
         if ($post->status === 'published') {
             app(BadgeService::class)->checkAndAward($post->user);
+            app(NotificationDispatcher::class)->notifyFollowersOfNewPost($post);
         }
     }
 
@@ -46,6 +48,7 @@ class PostObserver
         */
         if ($post->wasChanged('status') && $post->status === 'published') {
             app(BadgeService::class)->checkAndAward($post->user);
+            app(NotificationDispatcher::class)->notifyFollowersOfNewPost($post);
         }
     }
 

@@ -11,13 +11,12 @@ class CommentPublisher
 {
     public function published(Comment $comment): void
     {
-        $comment->loadMissing(['post', 'parent.user']);
+        $comment->loadMissing(['post.user', 'user', 'parent.user']);
 
-        // The post's author: a new comment or reply on their article
+        // Email to post author
         SendNewCommentNotificationJob::dispatch($comment);
 
-        // The author of the comment that was replied to (skipped when it is the replier,
-        // or the post's author, who already got the email above)
+        // Email to parent commenter (skip self and post author who already received the email above)
         $parent = $comment->parent;
 
         if ($parent && $parent->user
@@ -25,6 +24,9 @@ class CommentPublisher
             && $parent->user_id !== $comment->post?->user_id) {
             $parent->user->notify(new NewReplyNotification($comment));
         }
+
+        // In-app + real-time Reverb notifications (Events 1 & 2)
+        app(NotificationDispatcher::class)->notifyCommentPublished($comment);
 
         if ($comment->post) {
             Cache::forget('author.analytics.' . $comment->post->user_id);
