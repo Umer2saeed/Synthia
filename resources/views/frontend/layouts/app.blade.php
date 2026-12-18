@@ -145,5 +145,6 @@
 </script>
 
 <x-toast />
+<x-notification-toast />
 </body>
 </html>

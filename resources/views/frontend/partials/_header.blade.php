@@ -155,6 +155,9 @@
 
                 {{-- Auth Links --}}
                 @auth
+                    {{-- Live Notifications Bell --}}
+                    <x-notification-bell />
+
                     {{-- Profile dropdown --}}
                     <div x-data="{ open: false }" class="relative">
                         <button @click="open = !open"

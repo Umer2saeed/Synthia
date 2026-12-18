@@ -16,6 +16,11 @@ abstract class BaseAppNotification extends Notification implements ShouldQueue
      */
     abstract public function notificationType(): string;
 
+    public function broadcastType(): string
+    {
+        return $this->notificationType();
+    }
+
     /**
      * Payload stored in DB `notifications.data` and broadcast via Reverb.
      * Always use relative URLs and avatar paths so links work across hosts.

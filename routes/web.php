@@ -46,6 +46,7 @@ use App\Http\Controllers\Frontend\TagPageController;
 use App\Http\Controllers\Frontend\SeriesController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\SeriesController as AdminSeriesController;
+use App\Http\Controllers\NotificationController;
 
 
 /*
@@ -135,6 +136,15 @@ Route::middleware(['auth'])->name('frontend.')->group(function () {
 
     // Only writers (author, editor, admin) can access author analytics.
     Route::get('/author/analytics', [AuthorAnalyticsController::class, 'index'])->middleware('permission:create posts')->name('author.analytics');
+});
+
+// In-app Notifications (accessible to all authenticated roles: reader, author, editor, admin)
+Route::middleware(['auth'])->prefix('notifications')->name('notifications.')->group(function () {
+    Route::get('/',              [NotificationController::class, 'index'])->name('index');
+    Route::post('/read-all',     [NotificationController::class, 'markAllRead'])->name('read-all');
+    Route::post('/{id}/read',    [NotificationController::class, 'markAsRead'])->name('read');
+    Route::post('/{id}/unread',  [NotificationController::class, 'markAsUnread'])->name('unread');
+    Route::delete('/{id}',       [NotificationController::class, 'destroy'])->name('destroy');
 });
 
 /*
