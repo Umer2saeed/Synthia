@@ -69,18 +69,27 @@
             window.synthiaLiveNotificationToasts = function ({ userId }) {
                 return {
                     toasts: [],
+                    seenIds: new Set(),
                     subscribed: false,
 
                     init() {
                         this.connectEcho(0);
+
+                        // Resume auto-dismiss timers only when the user returns to this tab.
+                        document.addEventListener('visibilitychange', () => {
+                            if (!document.hidden) {
+                                this.toasts.forEach(t => {
+                                    if (t.visible && !t.timer) this.resume(t);
+                                });
+                            }
+                        });
                     },
 
-                    // Wait briefly for Vite's deferred app.js to initialize window.Echo.
                     connectEcho(attempt) {
                         if (this.subscribed || !userId) return;
 
                         if (typeof window.Echo === 'undefined') {
-                            if (attempt < 25) {
+                            if (attempt < 40) {
                                 setTimeout(() => this.connectEcho(attempt + 1), 150);
                             }
                             return;
@@ -90,8 +99,12 @@
 
                         window.Echo.private(`App.Models.User.${userId}`)
                             .notification((n) => {
+                                const id = n.id || `evt-${Date.now()}`;
+                                if (this.seenIds.has(id)) return;
+                                this.seenIds.add(id);
+
                                 const item = {
-                                    id:            n.id,
+                                    id,
                                     type:          n.type || 'general',
                                     title:         n.title || 'New notification',
                                     body:          n.body || '',
@@ -115,7 +128,6 @@
                     },
 
                     pushToast(item) {
-                        // Keep at most 4 stacked toasts visible at once.
                         if (this.toasts.length >= 4) {
                             this.remove(this.toasts[0]);
                         }
@@ -129,13 +141,17 @@
                             timer: null,
                         });
 
-                        // Mutate the reactive Alpine proxy inside this.toasts so x-show triggers the slide-in transition.
                         const reactiveToast = this.toasts.find(t => t.toastKey === toastKey);
 
-                        requestAnimationFrame(() => {
-                            if (!reactiveToast) return;
-                            reactiveToast.visible = true;
-                            this.resume(reactiveToast);
+                        // Works reliably even when the receiving tab is in the background.
+                        this.$nextTick(() => {
+                            setTimeout(() => {
+                                if (!reactiveToast) return;
+                                reactiveToast.visible = true;
+                                if (!document.hidden) {
+                                    this.resume(reactiveToast);
+                                }
+                            }, 20);
                         });
                     },
 

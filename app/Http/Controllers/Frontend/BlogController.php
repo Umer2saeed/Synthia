@@ -3,24 +3,17 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Frontend\StoreCommentRequest;
-use App\Jobs\SendNewCommentNotificationJob;
-use App\Models\Clap;
 use App\Models\Reaction;
 use App\Services\OgImageService;
 use App\Services\PostSearchService;
 use App\Services\PostViewService;
 use App\Services\SanitizationService;
-use App\Services\SpamFilterService;
 use App\Services\TrendingService;
 use App\Traits\HasSeoMeta;
 use App\Models\Post;
 use App\Models\Comment;
-use App\Models\Category;
-use App\Models\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use App\Models\Bookmark;
 use App\Services\CacheService;
 use App\Support\CacheKeys;
 use Illuminate\Pagination\Paginator;
@@ -386,73 +379,6 @@ class BlogController extends Controller
         ))->with('currentCategory', $category);
     }
 
-
-    /*
-    | storeComment() and destroyComment() unchanged — no SEO needed
-    */
-    public function storeComment(StoreCommentRequest $request): JsonResponse
-    {
-        if (! app(\App\Services\SettingsService::class)->bool('comments_open', true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Comments are currently closed.',
-            ], 403);
-        }
-
-        $post    = Post::published()->findOrFail($request->validated()['post_id']);
-        $content = $request->validated()['content'];
-
-        /*
-        | Replies: only approved comments of THIS post can be replied to.
-        | A reply to a reply is attached to the top-level comment, which keeps threads at two levels.
-        */
-        $parentId = null;
-
-        if ($request->filled('parent_id')) {
-            $parent = Comment::where('post_id', $post->id)
-                ->where('is_approved', true)
-                ->find($request->input('parent_id'));
-
-            if (! $parent) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'You can no longer reply to that comment. It may have been removed.',
-                ], 422);
-            }
-
-            $parentId = $parent->parent_id ?? $parent->id;
-        }
-
-        $isApproved = $this->resolveApproval($content);
-
-        $comment = Comment::create([
-            'user_id'     => auth()->id(),
-            'post_id'     => $post->id,
-            'parent_id'   => $parentId,
-            'content'     => $content,
-            'is_approved' => $isApproved,
-        ]);
-
-        $comment->load('user');
-
-        // Only notify the author about items that are actually visible.
-        if ($isApproved) {
-            SendNewCommentNotificationJob::dispatch($comment);
-        }
-
-        Cache::forget('author.analytics.' . $post->user_id);
-
-        $noun = $parentId ? 'reply' : 'comment';
-
-        return response()->json([
-            'success'   => true,
-            'html'      => view('frontend.partials._comment', ['comment' => $comment, 'commentsOpen' => true])->render(),
-            'count'     => $post->comments()->approved()->count(),
-            'parent_id' => $parentId,
-            'pending'   => ! $isApproved,
-            'message'   => $isApproved ? ucfirst($noun) . ' posted.' : "Your {$noun} is awaiting moderation.",
-        ]);
-    }
 
     public function destroyComment(Request $request, Comment $comment): JsonResponse
     {

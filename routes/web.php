@@ -88,11 +88,7 @@ Route::get('/category/{slug}/feed', [FeedController::class, 'category'])->name('
 Route::middleware(['auth', 'verified'])->group(function () {
 
     // Comments
-
-    Route::post('/comments', [BlogController::class, 'storeComment'])->middleware('throttle:12,1')->name('comments.store');
-
     Route::post('/comments', [PostCommentController::class, 'store'])->middleware('throttle:12,1')->name('comments.store');
-
     Route::delete('/comments/{comment}', [BlogController::class, 'destroyComment'])->name('comments.destroy');
 
     // Claps
@@ -110,8 +106,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/following', [FollowController::class, 'following'])->name('following.index');
     Route::get('/followers', [FollowController::class, 'followers'])->name('followers.index');
 
-   // Reactions
-    Route::post('/posts/{post}/react', [ReactionController::class, 'toggle'])->middleware(['auth', 'verified'])->name('posts.react');
     // Activity Feed
     Route::get('/activity-feed', [ActivityFeedController::class, 'index',])->name('feed.activity');
 

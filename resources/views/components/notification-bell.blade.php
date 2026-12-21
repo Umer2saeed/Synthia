@@ -282,29 +282,50 @@
                         }
                     },
 
-                    handleIncoming(item) {
-                        // Keep grouped pending_moderation as one single line instead of duplicating.
-                        if (item.type === 'pending_moderation') {
-                            const existingIdx = this.items.findIndex(i => i.type === 'pending_moderation');
-                            if (existingIdx !== -1) {
-                                const wasUnread = !this.items[existingIdx].read_at;
-                                this.items.splice(existingIdx, 1);
-                                if (wasUnread) this.unreadCount = Math.max(0, this.unreadCount - 1);
-                            }
-                        }
-
-                        // Avoid duplicate IDs if already fetched.
-                        if (!this.items.some(i => i.id === item.id)) {
-                            if (this.loaded) this.items.unshift(item);
-                            this.unreadCount++;
-                        }
-
-                        // Trigger bell swing animation.
+                    async handleIncoming(item) {
+                        // Trigger bell swing animation immediately.
                         this.ringing = false;
                         this.$nextTick(() => {
                             this.ringing = true;
                             setTimeout(() => { this.ringing = false; }, 900);
                         });
+
+                        // Grouped moderation notification replaces 1 row in DB — sync exact count from server.
+                        if (item.type === 'pending_moderation') {
+                            if (this.loaded) {
+                                const existingIdx = this.items.findIndex(i => i.type === 'pending_moderation');
+                                if (existingIdx !== -1) {
+                                    this.items.splice(existingIdx, 1);
+                                }
+                                this.items.unshift(item);
+                            }
+                            await this.syncCount();
+                            return;
+                        }
+
+                        // Individual notifications (comments, replies, approvals, followers, new posts).
+                        if (!this.items.some(i => i.id === item.id)) {
+                            if (this.loaded) this.items.unshift(item);
+                            this.unreadCount++;
+                        }
+                    },
+
+                    async syncCount() {
+                        try {
+                            const res = await fetch('/notifications?page=1', {
+                                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                            });
+                            if (!res.ok) return;
+                            const data = await res.json();
+                            this.unreadCount = data.unread_count;
+                            if (this.loaded) {
+                                this.items    = data.items;
+                                this.hasMore  = data.hasMore ?? data.has_more;
+                                this.nextPage = data.next_page;
+                            }
+                        } catch (_) {
+                            // Ignore transient network hiccups during background sync.
+                        }
                     },
 
                     openItem(item) {
