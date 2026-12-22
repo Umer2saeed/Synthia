@@ -17,12 +17,10 @@ use App\Models\Tag;
 use App\Services\SanitizationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use App\Services\RevisionService;
-
+use App\Jobs\GeneratePostAiSummaryJob;
+use App\Services\Ai\PostAiService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class PostController extends Controller
 {
@@ -154,6 +152,10 @@ class PostController extends Controller
             OptimizePostCoverJob::dispatch($post, $validated['cover_image']);
         }
 
+        if (empty($post->ai_summary) && mb_strlen(strip_tags((string) $post->content)) >= PostAiService::MIN_CONTENT_CHARS) {
+            GeneratePostAiSummaryJob::dispatch($post->id);
+        }
+
         return redirect()->route('admin.posts.index')
             ->with('success', 'Post created successfully.');
     }
@@ -263,6 +265,10 @@ class PostController extends Controller
 
         if ($request->hasFile('cover_image') && ! empty($validated['cover_image'])) {
             OptimizePostCoverJob::dispatch($post->fresh(), $validated['cover_image']);
+        }
+
+        if (empty($post->ai_summary) && mb_strlen(strip_tags((string) $post->content)) >= PostAiService::MIN_CONTENT_CHARS) {
+            GeneratePostAiSummaryJob::dispatch($post->id);
         }
 
         if ($post->status === 'published' && $previousStatus !== 'published' && $post->user_id !== auth()->id()) {

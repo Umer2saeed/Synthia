@@ -22,7 +22,6 @@ use App\Http\Controllers\Frontend\PostCommentController;
 use App\Http\Controllers\Frontend\ReactionController;
 use App\Http\Controllers\Frontend\TrendingController;
 use App\Http\Middleware\MaintenanceMode;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CommentController;
@@ -45,6 +44,7 @@ use App\Http\Controllers\Frontend\ReadingListController;
 use App\Http\Controllers\Frontend\TagPageController;
 use App\Http\Controllers\Frontend\SeriesController;
 use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\AiPostController;
 use App\Http\Controllers\Admin\SeriesController as AdminSeriesController;
 use App\Http\Controllers\NotificationController;
 
@@ -238,6 +238,10 @@ Route::middleware(['auth', 'verified', 'admin.access', 'require.2fa'])->prefix('
             Route::post('/export/csv',         [ExportController::class, 'exportCsv'])->name('export.csv');
             Route::get('/export/pdf/{post}',   [ExportController::class, 'exportPdf'])->name('export.pdf');
             Route::get('/export/download',     [ExportController::class, 'download'])->name('export.download');
+
+
+            // AI Post Assistant
+            Route::post('/ai/summarize', [AiPostController::class, 'summarize'])->middleware('throttle:20,1')->name('ai.summarize');
         });
 
         // Comment Management

@@ -127,20 +127,7 @@
                                 shadow rounded-xl
                                 border border-gray-200 dark:border-gray-700
                                 p-6">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                            AI Summary
-                            <span class="text-gray-400 dark:text-gray-500 font-normal text-xs">
-                                (optional — max 500 chars)
-                            </span>
-                        </label>
-                        <textarea name="ai_summary" rows="3" maxlength="500"
-                                  class="w-full border border-gray-300 dark:border-gray-600
-                                         bg-white dark:bg-gray-900
-                                         text-gray-800 dark:text-gray-200
-                                         placeholder-gray-400 dark:placeholder-gray-500
-                                         rounded-lg px-4 py-2 text-sm
-                                         focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                  placeholder="A short AI-generated or manually written summary...">{{ old('ai_summary') }}</textarea>
+                        <x-ai-summary-field :value="old('ai_summary', '')" />
                     </div>
 
                 </div>
