@@ -241,7 +241,13 @@ Route::middleware(['auth', 'verified', 'admin.access', 'require.2fa'])->prefix('
 
 
             // AI Post Assistant
-            Route::post('/ai/summarize', [AiPostController::class, 'summarize'])->middleware('throttle:20,1')->name('ai.summarize');
+            Route::prefix('ai')->name('ai.')->middleware('throttle:20,1')->group(function () {
+                Route::post('/summarize',      [AiPostController::class, 'summarize'])->name('summarize');
+                Route::post('/outline',        [AiPostController::class, 'outline'])->name('outline');
+                Route::post('/rewrite',        [AiPostController::class, 'rewrite'])->name('rewrite');
+                Route::post('/suggest-titles', [AiPostController::class, 'suggestTitles'])->name('suggest-titles');
+                Route::post('/suggest-tags',   [AiPostController::class, 'suggestTags'])->name('suggest-tags');
+            });
         });
 
         // Comment Management

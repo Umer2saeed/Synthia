@@ -162,6 +162,9 @@
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                 Content <span class="text-red-500">*</span>
                             </label>
+
+                            <x-ai-writing-assistant />
+
                             <x-rich-editor
                                 name="content"
                                 :value="old('content', $post->content ?? '')"
