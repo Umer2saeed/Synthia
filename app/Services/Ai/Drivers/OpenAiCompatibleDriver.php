@@ -4,7 +4,9 @@ namespace App\Services\Ai\Drivers;
 
 use App\Services\Ai\AiResponse;
 use App\Services\Ai\Contracts\AiDriverInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class OpenAiCompatibleDriver implements AiDriverInterface
@@ -46,14 +48,33 @@ class OpenAiCompatibleDriver implements AiDriverInterface
             $payload['response_format'] = ['type' => 'json_object'];
         }
 
-        $response = Http::timeout($this->timeout)
-            ->retry(2, 400, throw: false)
-            ->withToken($this->apiKey)
-            ->acceptJson()
-            ->post(rtrim($this->baseUrl, '/') . '/chat/completions', $payload);
+        try {
+            $response = Http::connectTimeout(10)
+                ->timeout($this->timeout)
+                ->withOptions(['force_ip_resolve' => 'v4'])
+                ->retry(2, 500, throw: false)
+                ->withToken($this->apiKey)
+                ->acceptJson()
+                ->post(rtrim($this->baseUrl, '/') . '/chat/completions', $payload);
+        } catch (ConnectionException $e) {
+            Log::warning(ucfirst($this->providerName) . ' connection error', [
+                'model' => $model,
+                'error' => $e->getMessage(),
+            ]);
+
+            throw new RuntimeException(
+                'Could not reach the AI service right now. Please check your internet or DNS connection and try again.'
+            );
+        }
 
         if ($response->failed()) {
             $message = data_get($response->json(), 'error.message', 'AI request failed.');
+            Log::warning(ucfirst($this->providerName) . ' API error', [
+                'status'  => $response->status(),
+                'model'   => $model,
+                'message' => $message,
+            ]);
+
             throw new RuntimeException(ucfirst($this->providerName) . " API error ({$response->status()}): {$message}");
         }
 

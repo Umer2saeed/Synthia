@@ -4,7 +4,9 @@ namespace App\Services\Ai\Drivers;
 
 use App\Services\Ai\AiResponse;
 use App\Services\Ai\Contracts\AiDriverInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class GeminiDriver implements AiDriverInterface
@@ -46,15 +48,34 @@ class GeminiDriver implements AiDriverInterface
             ];
         }
 
-        // Send key via header instead of URL query string so it never leaks into logs.
-        $response = Http::timeout($this->timeout)
-            ->retry(2, 400, throw: false)
-            ->withHeaders(['x-goog-api-key' => $this->apiKey])
-            ->acceptJson()
-            ->post($url, $payload);
+        try {
+            // Force IPv4 to prevent intermittent Windows/Laragon IPv6 DNS resolution failures (cURL error 6).
+            $response = Http::connectTimeout(10)
+                ->timeout($this->timeout)
+                ->withOptions(['force_ip_resolve' => 'v4'])
+                ->retry(2, 500, throw: false)
+                ->withHeaders(['x-goog-api-key' => $this->apiKey])
+                ->acceptJson()
+                ->post($url, $payload);
+        } catch (ConnectionException $e) {
+            Log::warning('GeminiDriver connection error', [
+                'model' => $model,
+                'error' => $e->getMessage(),
+            ]);
+
+            throw new RuntimeException(
+                'Could not reach the AI service right now. Please check your internet or DNS connection and try again.'
+            );
+        }
 
         if ($response->failed()) {
             $message = data_get($response->json(), 'error.message', 'Gemini request failed.');
+            Log::warning('GeminiDriver API error', [
+                'status'  => $response->status(),
+                'model'   => $model,
+                'message' => $message,
+            ]);
+
             throw new RuntimeException("Gemini API error ({$response->status()}): {$message}");
         }
 
