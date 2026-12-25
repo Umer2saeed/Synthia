@@ -56,7 +56,7 @@
              x-transition:leave="transition ease-in duration-100"
              x-transition:leave-start="opacity-100 scale-100"
              x-transition:leave-end="opacity-0 scale-95"
-             class="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-gray-900
+             class="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 max-w-sm bg-white dark:bg-gray-900
                 border border-gray-200 dark:border-gray-800 rounded-xl shadow-2xl
                 overflow-hidden z-50">
 
@@ -80,7 +80,7 @@
             </div>
 
             {{-- List Container --}}
-            <div class="max-h-[26rem] overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
+            <div class="sidebar-scroll max-h-[26rem] overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
 
                 {{-- Loading Skeleton --}}
                 <template x-if="loading && items.length === 0">

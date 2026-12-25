@@ -2,22 +2,134 @@
 @tailwind components;
 @tailwind utilities;
 
-
 [x-cloak] { display: none !important; }
+
+/*
+|--------------------------------------------------------------------------
+| Global Theme Polish: Scrollbars, Selects & Dark Checkboxes
+|--------------------------------------------------------------------------
+*/
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    /* Fix select arrow overlap across the entire app (prevents px-3/px-4 from crushing the chevron) */
+    select:not([multiple]) {
+        padding-right: 2.5rem !important;
+        background-position: right 0.65rem center;
+    }
+
+    /* Dark-mode checkboxes & radios (removes stark white boxes on dark tables/cards) */
+    .dark input[type="checkbox"]:not(:checked),
+    .dark input[type="radio"]:not(:checked) {
+        background-color: #1e293b;
+        border-color: #475569;
+    }
+
+    .dark input[type="checkbox"]:checked,
+    .dark input[type="radio"]:checked {
+        background-color: #6366f1;
+        border-color: #6366f1;
+    }
+
+    input[type="checkbox"],
+    input[type="radio"] {
+        accent-color: #6366f1;
+    }
+}
+
+/* Thin, theme-matched scrollbars (main viewport, tables, dropdowns) */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+.dark * {
+    scrollbar-color: rgba(71, 85, 105, 0.6) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.45);
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(99, 102, 241, 0.65);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+    background-color: rgba(71, 85, 105, 0.65);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(129, 140, 248, 0.6);
+}
+
+/* Auto-hiding ultra-thin scrollbar for sidebar navigation & notification lists */
+.sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+
+.sidebar-scroll:hover {
+    scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+}
+
+.dark .sidebar-scroll:hover {
+    scrollbar-color: rgba(129, 140, 248, 0.35) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+    width: 4px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 9999px;
+}
+
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.45);
+}
+
+.dark .sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: rgba(129, 140, 248, 0.35);
+}
+
+/* Hide scrollbar completely for mobile horizontal pill bars */
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
 
 /*
 |--------------------------------------------------------------------------
 | TipTap Rich Text Editor Styles
 |--------------------------------------------------------------------------
 */
-
-/* The contenteditable area TipTap creates */
 .tiptap {
     outline: none;
     min-height: 380px;
 }
 
-/* Placeholder text when editor is empty */
 .tiptap p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);
     float: left;
@@ -26,12 +138,10 @@
     height: 0;
 }
 
-/* Dark mode placeholder */
 .dark .tiptap p.is-editor-empty:first-child::before {
     color: #6b7280;
 }
 
-/* Code blocks in the editor */
 .tiptap pre {
     background-color: #1e293b;
     color: #e2e8f0;
@@ -49,7 +159,6 @@
     font-size: inherit;
 }
 
-/* Blockquote styling in editor */
 .tiptap blockquote {
     border-left: 3px solid #6366f1;
     padding-left: 1rem;
@@ -57,14 +166,12 @@
     font-style: italic;
 }
 
-/* Horizontal rule in editor */
 .tiptap hr {
     border: none;
     border-top: 2px solid #e5e7eb;
     margin: 1.5rem 0;
 }
 
-/* Selected text highlight */
 .tiptap ::selection {
     background-color: #c7d2fe;
 }
@@ -73,29 +180,29 @@
     background-color: #3730a3;
 }
 
-/* Link styling in editor */
 .tiptap a {
     color: #6366f1;
     text-decoration: underline;
     cursor: pointer;
 }
 
-
-/* TOC link default state */
+/*
+|--------------------------------------------------------------------------
+| Table of Contents (Frontend Post Page)
+|--------------------------------------------------------------------------
+*/
 .toc-link {
-    color: #4b5563; /* gray-600 */
+    color: #4b5563;
     text-decoration: none;
     display: block;
 }
 
-/* TOC link hover state */
 .toc-link:hover {
-    color: #4f46e5; /* indigo-600 */
-    background-color: #eef2ff; /* indigo-50 */
-    border-left-color: #c7d2fe; /* indigo-200 */
+    color: #4f46e5;
+    background-color: #eef2ff;
+    border-left-color: #c7d2fe;
 }
 
-/* TOC active link */
 .toc-link.toc-active {
     color: #4f46e5;
     background-color: #eef2ff;
@@ -103,14 +210,13 @@
     font-weight: 600;
 }
 
-/* Dark mode TOC links */
 .dark .toc-link {
-    color: #9ca3af; /* gray-400 */
+    color: #9ca3af;
 }
 
 .dark .toc-link:hover {
-    color: #818cf8; /* indigo-400 */
-    background-color: #1e1b4b; /* indigo-950 */
+    color: #818cf8;
+    background-color: #1e1b4b;
 }
 
 .dark .toc-link.toc-active {
